@@ -17,7 +17,7 @@
 header{background:var(--navy);color:white;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
 .brand-wrap{display:flex;align-items:center;gap:11px}
 .app-logo{width:40px;height:40px;border-radius:11px;object-fit:cover;background:#fff;border:1px solid #4d6b88;flex:none}
-.brand{font-weight:800;font-size:20px}.sub{font-size:12px;color:#d4e0e9}
+.brand{font-weight:800;font-size:20px}
 .syncbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .syncpill{background:#18293a;border:1px solid #3c5975;color:#e6eff7;padding:5px 10px;border-radius:999px;font-size:12px}
 .layout{display:grid;grid-template-columns:245px 1fr;min-height:calc(100vh - 68px)}
@@ -68,13 +68,10 @@ footer{padding:16px;color:#8a96a3;text-align:center;font-size:12px}
 <header>
   <div class="brand-wrap">
     <img class="app-logo" src="./icon.png?v=3" alt="재방문 노트 로고">
-    <div>
-      <div class="brand">재방문 노트</div>
-      <div class="sub">구역 · 건물 · 대상자 · 방문 이력을 한곳에서</div>
-    </div>
+    <div class="brand">재방문 노트</div>
   </div>
   <div class="syncbar">
-    <span id="sessionPill" class="syncpill">로그아웃됨</span>
+    <span id="sessionPill" class="syncpill">이온화님</span>
     <span id="syncStatus" class="syncpill">동기화 대기</span>
     <button id="syncBtn" class="sm secondary" onclick="syncNow('manual')">지금 동기화</button>
     <button id="authBtn" class="sm" onclick="toggleAuth()">Google 연결</button>
@@ -107,7 +104,7 @@ footer{padding:16px;color:#8a96a3;text-align:center;font-size:12px}
   <h2 style="margin-top:0">로그인</h2>
   <p class="muted">로그아웃 버튼을 누르기 전까지 이 브라우저에 로그인 상태가 유지됩니다.</p>
   <label>사용자 이름 또는 메모용 ID</label>
-  <input id="loginUser" placeholder="예: 내 계정">
+  <input id="loginUser" value="이온화님" placeholder="예: 이온화님">
   <label>PIN / 암호 (선택)</label>
   <input id="loginPin" type="password" placeholder="비워두어도 로그인 가능">
   <div class="row" style="margin-top:16px">
@@ -145,6 +142,7 @@ const SYNC_FILE_NAME = 'revisit_note_sync.json';
 const KEY = 'revisit_note_v1';
 const META_KEY = 'revisit_note_sync_meta_v1';
 const AUTH_KEY = 'revisit_note_auth_v1';
+const DEFAULT_USER_LABEL = '이온화님';
 
 const emptyDb = () => ({areas:[],buildings:[],people:[],visits:[],topics:[],publications:[]});
 function normalizeDb(raw){
@@ -174,12 +172,12 @@ function updateSessionUi(){
   const loggedIn = Boolean(authSession && authSession.loggedIn);
   $('#appShell').classList.toggle('hidden', !loggedIn);
   $('#loginGate').classList.toggle('hidden', loggedIn);
-  $('#sessionPill').textContent = loggedIn ? (authSession.user || '로그인됨') : '로그아웃됨';
+  $('#sessionPill').textContent = (authSession && authSession.user) ? authSession.user : DEFAULT_USER_LABEL;
   $('#sessionBtn').textContent = loggedIn ? '로그아웃' : '로그인';
   if(loggedIn) render();
 }
 function submitLogin(){
-  const user = ($('#loginUser').value || '').trim() || '개인 사용자';
+  const user = ($('#loginUser').value || '').trim() || DEFAULT_USER_LABEL;
   const pin = $('#loginPin').value || '';
   if(authSession && authSession.pin && pin !== authSession.pin){
     alert('암호가 일치하지 않습니다.');
@@ -202,7 +200,7 @@ function toggleSession(){
   if(authSession && authSession.loggedIn){
     $('#logoutModal').classList.remove('hidden');
   }else{
-    $('#loginUser').value = authSession?.user || '';
+    $('#loginUser').value = authSession?.user || DEFAULT_USER_LABEL;
     $('#appShell').classList.add('hidden');
     $('#loginGate').classList.remove('hidden');
   }
