@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243b53">
+<title>재방문 노트</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--navy:#243b53;--blue:#426b8a;--bg:#f4f6f8;--card:#fff;--line:#e4e9ee;--muted:#718096;--text:#243447;--green:#287a5a;--amber:#9a6818}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Noto Sans KR",sans-serif}
+header{background:var(--navy);color:white;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+.brand{font-weight:800;font-size:20px}.sub{font-size:12px;color:#d4e0e9}
+.syncbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.syncpill{background:#18293a;border:1px solid #3c5975;color:#e6eff7;padding:5px 10px;border-radius:999px;font-size:12px}
+.layout{display:grid;grid-template-columns:245px 1fr;min-height:calc(100vh - 68px)}
+nav{background:#fff;border-right:1px solid var(--line);padding:15px 10px}
+nav button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:11px 13px;border-radius:9px;color:#425466;font-size:14px;cursor:pointer;margin:2px 0}
+nav button.active,nav button:hover{background:#eaf0f5;color:var(--navy);font-weight:700}
+main{padding:24px;max-width:1250px;width:100%;margin:auto}
+h1{font-size:25px;margin:0 0 5px}h2{font-size:18px;margin:0 0 14px}.muted{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:18px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:17px;box-shadow:0 2px 8px #1b344508}
+.stat{font-size:28px;font-weight:800;margin-top:6px;color:var(--navy)}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+button,.btn{border:0;border-radius:9px;padding:10px 14px;background:var(--navy);color:white;font-weight:650;cursor:pointer}
+button.sm{padding:6px 10px;font-size:12px}
+button.secondary,.btn.secondary{background:#eaf0f5;color:var(--navy)}button.danger{background:#a33d3d}
+input,select,textarea{width:100%;border:1px solid #d6dee6;border-radius:8px;padding:10px 11px;font:inherit;background:#fff;color:var(--text)}
+textarea{min-height:82px;resize:vertical}label{display:block;font-size:13px;font-weight:700;margin:10px 0 5px}
+.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 9px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}th{color:#64748b;font-size:12px}
+.tag{display:inline-block;background:#edf3f7;color:#34536b;border-radius:20px;padding:3px 8px;font-size:12px}
+.empty{padding:25px;text-align:center;color:var(--muted)}
+.menuhead{font-size:11px;color:#99a5b1;padding:13px 13px 5px;font-weight:800;letter-spacing:.08em}
+.search{max-width:430px}
+.hidden{display:none!important}
+.notice{background:#fff8e9;border:1px solid #f0dfb8;color:#75541c;padding:12px 14px;border-radius:10px;font-size:13px}
+.small{font-size:12px}.itemtitle{font-weight:750}
+footer{padding:16px;color:#8a96a3;text-align:center;font-size:12px}
+@media(max-width:800px){.layout{display:block}nav{display:flex;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:7px;position:sticky;top:65px;z-index:4}nav button{white-space:nowrap;width:auto;padding:9px 12px}.menuhead{display:none}main{padding:17px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.formgrid{grid-template-columns:1fr}header{padding:14px 16px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="brand">재방문 노트</div>
+    <div class="sub">구역 · 건물 · 대상자 · 방문 이력을 한곳에서</div>
+  </div>
+  <div class="syncbar">
+    <span id="syncStatus" class="syncpill">동기화 대기</span>
+    <button id="syncBtn" class="sm secondary" onclick="syncNow()">지금 동기화</button>
+    <button id="authBtn" class="sm" onclick="toggleAuth()">Google 연결</button>
+  </div>
+</header>
+<div class="layout">
+<nav id="nav">
+<div class="menuhead">업무 홈</div>
+<button class="active" data-page="home">▦ 대시보드</button>
+<button data-page="overview">▣ 구역별 한눈에 보기</button>
+<button data-page="search">⌕ 통합 검색</button>
+<div class="menuhead">구역 및 주소</div>
+<button data-page="areas">▤ 구역 관리</button>
+<button data-page="buildings">⌂ 건물·주소 관리</button>
+<button data-page="people">♙ 대상자 관리</button>
+<div class="menuhead">재방문 활동</div>
+<button data-page="visits">▣ 방문 기록</button>
+<button data-page="schedule">◷ 재방문 일정</button>
+<button data-page="topics">♡ 관심사·대화 주제</button>
+<button data-page="publications">▧ 출판물 기록</button>
+<div class="menuhead">관리</div>
+<button data-page="reports">▥ 통계·보고서</button>
+<button data-page="backup">⚙ 백업·설정</button>
+</nav>
+<main id="main"></main>
+</div>
+<footer>개인용 초기 버전 · 실제 주소와 민감한 개인정보는 꼭 필요한 범위에서만 기록하세요.</footer>
+<script>
+const GOOGLE_CLIENT_ID = '여기에_구글_OAUTH_클라이언트_ID_입력.apps.googleusercontent.com';
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const SYNC_FILE_NAME = 'revisit_note_sync.json';
+const KEY = 'revisit_note_v1';
+const META_KEY = 'revisit_note_sync_meta_v1';
+
+const emptyDb = () => ({areas:[],buildings:[],people:[],visits:[],topics:[],publications:[]});
+function normalizeDb(raw){
+  const base = emptyDb();
+  if(!raw || typeof raw !== 'object') return base;
+  for(const k of Object.keys(base)) base[k] = Array.isArray(raw[k]) ? raw[k] : [];
+  return base;
+}
+
+let db = normalizeDb(JSON.parse(localStorage.getItem(KEY) || 'null'));
+let syncMeta = Object.assign({
+  updatedAt: 0,
+  lastSyncedAt: 0,
+  autoSync: true,
+  driveFileId: null,
+  token: null,
+  tokenExpiresAt: 0
+}, JSON.parse(localStorage.getItem(META_KEY) || 'null') || {});
+
+let page = 'home';
+let tokenClient = null;
+let pushTimer = null;
+let syncing = false;
+let pendingAuthCallback = null;
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const saveMeta = () => localStorage.setItem(META_KEY, JSON.stringify(syncMeta));
+const today = () => new Date().toISOString().slice(0,10);
+
+function setSyncStatus(text){
+  const el = $('#syncStatus');
+  if(el) el.textContent = text;
+}
+
+function updateAuthUi(){
+  const btn = $('#authBtn');
+  if(!btn) return;
+  const authed = hasValidToken();
+  btn.textContent = authed ? '연결 해제' : 'Google 연결';
+  btn.className = authed ? 'sm secondary' : 'sm';
+}
+
+function hasValidToken(){
+  return Boolean(syncMeta.token && Date.now() < (syncMeta.tokenExpiresAt || 0) - 10000);
+}
+
+function save(options = {skipRemote:false}){
+  if(!options.skipRemote){
+    syncMeta.updatedAt = Date.now();
+  }
+  localStorage.setItem(KEY, JSON.stringify(db));
+  saveMeta();
+  if(!options.skipRemote && syncMeta.autoSync && hasValidToken()){
+    schedulePush();
+  }
+}
+
+function schedulePush(){
+  clearTimeout(pushTimer);
+  setSyncStatus('변경됨 · 저장 대기');
+  pushTimer = setTimeout(() => {
+    syncNow('push').catch(()=>{});
+  }, 2000);
+}
+
+function initTokenClient(){
+  if(!window.google?.accounts?.oauth2 || !GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.startsWith('여기에_')) return;
+  if(tokenClient) return;
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID,
+    scope: DRIVE_SCOPE,
+    callback: async (resp) => {
+      if(resp.error){
+        setSyncStatus('로그인 오류');
+        alert('Google 연결에 실패했습니다: ' + resp.error);
+        return;
+      }
+      syncMeta.token = resp.access_token;
+      syncMeta.tokenExpiresAt = Date.now() + (Number(resp.expires_in || 3600) * 1000);
+      saveMeta();
+      updateAuthUi();
+      const cb = pendingAuthCallback;
+      pendingAuthCallback = null;
+      if(cb) await cb();
+      else await syncNow('auto');
+    }
+  });
+}
+
+function ensureToken(onReady){
+  if(hasValidToken()) return onReady();
+  if(!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.startsWith('여기에_')){
+    alert('먼저 코드 상단의 GOOGLE_CLIENT_ID를 설정하세요.');
+    return;
+  }
+  initTokenClient();
+  if(!tokenClient){
+    alert('Google 로그인 스크립트를 아직 불러오지 못했습니다. 잠시 후 다시 시도하세요.');
+    return;
+  }
+  pendingAuthCallback = onReady;
+  tokenClient.requestAccessToken({prompt: ''});
+}
+
+function toggleAuth(){
+  if(hasValidToken()){
+    if(window.google?.accounts?.oauth2?.revoke && syncMeta.token){
+      google.accounts.oauth2.revoke(syncMeta.token, ()=>{});
+    }
+    syncMeta.token = null;
+    syncMeta.tokenExpiresAt = 0;
+    saveMeta();
+    updateAuthUi();
+    setSyncStatus('연결 해제됨');
+    return;
+  }
+  ensureToken(() => syncNow('auto'));
+}
+
+async function driveFetch(url, init = {}){
+  const headers = Object.assign({}, init.headers || {}, {
+    'Authorization': 'Bearer ' + syncMeta.token
+  });
+  const res = await fetch(url, Object.assign({}, init, {headers}));
+  if(res.status === 401){
+    syncMeta.token = null;
+    syncMeta.tokenExpiresAt = 0;
+    saveMeta();
+    updateAuthUi();
+    throw new Error('인증이 만료되었습니다. 다시 연결해 주세요.');
+  }
+  if(!res.ok) throw new Error('Drive 요청 실패 (' + res.status + ')');
+  return res;
+}
+
+async function findRemoteFile(){
+  const q = encodeURIComponent(`name='${SYNC_FILE_NAME}' and trashed=false`);
+  const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)`);
+  const data = await res.json();
+  return data.files?.[0] || null;
+}
+
+async function downloadRemote(fileId){
+  const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
+  return await res.json();
+}
+
+async function uploadRemote(payload, fileId){
+  const bodyStr = JSON.stringify(payload);
+  if(fileId){
+    await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
+      method: 'PATCH',
+      headers: {'Content-Type': 'application/json'},
+      body: bodyStr
+    });
+    return fileId;
+  }
+  const boundary = 'revisit_' + Math.random().toString(36).slice(2);
+  const metadata = JSON.stringify({name: SYNC_FILE_NAME, parents: ['appDataFolder']});
+  const multipart =
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
+    `--${boundary}\r\nContent-Type: application/json\r\n\r\n${bodyStr}\r\n--${boundary}--`;
+  const res = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+    method: 'POST',
+    headers: {'Content-Type': `multipart/related; boundary=${boundary}`},
+    body: multipart
+  });
+  const created = await res.json();
+  return created.id;
+}
+
+async function syncNow(mode = 'auto'){
+  if(!hasValidToken()){
+    if(mode === 'manual') ensureToken(() => syncNow('manual'));
+    return;
+  }
+  if(syncing) return;
+  syncing = true;
+  setSyncStatus('동기화 중...');
+  try{
+    const remoteFile = await findRemoteFile();
+    if(remoteFile) syncMeta.driveFileId = remoteFile.id;
+
+    if(mode === 'pull'){
+      if(!remoteFile){ setSyncStatus('원격 파일 없음'); return; }
+      const remotePkg = await downloadRemote(remoteFile.id);
+      db = normalizeDb(remotePkg.data);
+      syncMeta.updatedAt = Number(remotePkg.updatedAt || Date.now());
+      syncMeta.lastSyncedAt = Date.now();
+      save({skipRemote:true});
+      render();
+      setSyncStatus('가져오기 완료');
+      return;
+    }
+
+    let remotePkg = null;
+    if(remoteFile){
+      remotePkg = await downloadRemote(remoteFile.id);
+    }
+    const remoteUpdated = Number(remotePkg?.updatedAt || 0);
+    const localUpdated = Number(syncMeta.updatedAt || 0);
+
+    if(mode === 'push' || localUpdated >= remoteUpdated){
+      const id = await uploadRemote({version: 1, updatedAt: localUpdated || Date.now(), data: db}, syncMeta.driveFileId);
+      syncMeta.driveFileId = id;
+      syncMeta.lastSyncedAt = Date.now();
+      saveMeta();
+      setSyncStatus('동기화됨 · ' + new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
+    }else if(remotePkg?.data){
+      db = normalizeDb(remotePkg.data);
+      syncMeta.updatedAt = remoteUpdated;
+      syncMeta.lastSyncedAt = Date.now();
+      save({skipRemote:true});
+      render();
+      setSyncStatus('최신본 반영됨 · ' + new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
+    }
+  }catch(err){
+    setSyncStatus('동기화 실패');
+    if(mode === 'manual') alert(err.message || '동기화 중 오류가 발생했습니다.');
+  }finally{
+    syncing = false;
+  }
+}
+
+function setAutoSync(enabled){
+  syncMeta.autoSync = Boolean(enabled);
+  saveMeta();
+  if(syncMeta.autoSync && hasValidToken()) syncNow('auto');
+}
+
+function go(p){page=p;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));render()}
+$('#nav').addEventListener('click',e=>{let b=e.target.closest('button[data-page]');if(b)go(b.dataset.page)});
+function options(arr,selected='',label='선택하세요'){return `<option value="">${label}</option>`+arr.map(x=>`<option value="${esc(x.id)}" ${x.id===selected?'selected':''}>${esc(x.name)}</option>`).join('')}
+function areaName(id){return db.areas.find(x=>x.id===id)?.name||'-'}
+function buildingName(id){return db.buildings.find(x=>x.id===id)?.name||'-'}
+function personName(id){return db.people.find(x=>x.id===id)?.name||'-'}
+function shell(title,desc,body){$('#main').innerHTML=`<h1>${title}</h1><div class="muted">${desc||''}</div>${body}`}
+function stat(label,n,detail=''){return `<div class="card"><div class="muted">${label}</div><div class="stat">${n}</div><div class="muted">${detail}</div></div>`}
+function render(){
+if(page==='home'){
+let due=db.people.filter(p=>p.nextDate&&p.nextDate<=today()).length;
+shell('대시보드','오늘의 재방문 현황과 최근 활동을 확인하세요.',`
+<div class="grid">${stat('관리 구역',db.areas.length,'등록한 동네')}${stat('건물',db.buildings.length,'빌라·아파트 등')}${stat('대상자',db.people.length,'등록된 재방문 대상')}${stat('방문 기록',db.visits.length,'누적 기록')}</div>
+<div class="grid">${stat('재방문 예정·기한 도래',due,'오늘 또는 이전 날짜로 설정된 일정')}${stat('출판물 종류',db.publications.length,'등록한 출판물')}${stat('대화 주제',db.topics.length,'관심 주제 목록')}${stat('이번 달 방문',db.visits.filter(v=>v.date?.slice(0,7)===today().slice(0,7)).length,'이번 달 기록')}</div>
+<div class="panel"><div class="row between"><h2>빠른 등록</h2><span class="muted">기록을 바로 추가하세요</span></div><div class="row"><button onclick="go('people')">+ 대상자 등록</button><button class="secondary" onclick="go('visits')">+ 방문 기록</button><button class="secondary" onclick="go('schedule')">일정 확인</button></div></div>
+<div class="panel"><h2>다가오는 재방문</h2>${dueList()}</div>
+<div class="notice">자동 동기화: Google 계정을 연결하면 앱 전용 폴더(appDataFolder)에 변경 사항이 자동 저장되며, 다른 기기에서 열 때도 최신본을 불러옵니다.</div>`);
+ }else if(page==='overview'){
+let cards=db.areas.map(a=>{
+ let buildings=db.buildings.filter(b=>b.areaId===a.id);
+ let body=buildings.map(b=>{
+  let people=db.people.filter(p=>p.buildingId===b.id);
+  return `<div class="panel" style="margin:10px 0;background:#fbfcfd">
+   <div class="row between"><div><div class="itemtitle">⌂ ${esc(b.name)}</div><div class="muted">${esc(b.address||'주소 미입력')} ${esc(b.detail||'')}</div></div><span class="tag">대상 ${people.length}명</span></div>
+   ${people.length?people.map(p=>`<button class="secondary" style="display:flex;width:100%;justify-content:space-between;text-align:left;margin-top:8px;gap:12px" onclick="showPerson('${p.id}')"><span>♙ ${esc(p.name)}</span><span class="small">${esc(p.nextDate?'다음 방문 '+p.nextDate:'일정 미정')} ›</span></button>`).join(''):'<div class="muted small" style="padding:10px 2px">등록된 대상자가 없습니다.</div>'}
+  </div>`;
+ }).join('');
+ return `<div class="panel"><div class="row between"><div><h2 style="margin:0">${esc(a.name)}</h2><div class="muted">건물 ${buildings.length}개 · 대상자 ${db.people.filter(p=>p.areaId===a.id).length}명</div></div><span class="tag">구역</span></div>${body||'<div class="empty">아직 등록된 건물이 없습니다.</div>'}</div>`;
+}).join('');
+shell('구역별 한눈에 보기','구역 → 빌라 → 대상자를 한 화면에서 보고, 대상자를 누르면 방문 이력을 확인할 수 있습니다.',`
+<div class="row between"><div class="muted">각 대상자 이름을 누르면 상세 기록이 열립니다.</div><button onclick="go('people')">+ 대상자 등록</button></div>
+${cards||'<div class="panel empty">먼저 구역 관리에서 구역을 등록하고, 건물과 대상자를 추가하세요.</div>'}`);
+}else if(page==='personDetail'){
+ let p=db.people.find(x=>x.id===window.currentPersonId);
+ if(!p){go('overview');return}
+ let b=db.buildings.find(x=>x.id===p.buildingId);
+ let visits=db.visits.filter(v=>v.personId===p.id).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ shell(p.name,'대상자 상세 정보 및 과거 방문 이력',`
+ <div class="row"><button class="secondary" onclick="go('overview')">← 구역별 목록으로</button><button onclick="go('visits')">+ 방문 기록 추가</button></div>
+ <div class="grid">${stat('만난 횟수',visits.length,'저장된 방문 기록')}${stat('첫 만남',p.firstDate||'-','등록된 날짜')}${stat('최근 방문',visits[0]?.date||'-','가장 최근 기록')}${stat('다음 방문',p.nextDate||'-','예정일')}</div>
+ <div class="panel"><h2>기본 정보</h2>
+ <p><b>구역:</b> ${esc(areaName(p.areaId))}</p><p><b>건물:</b> ${esc(b?.name||'-')}</p><p><b>주소:</b> ${esc(b?.address||'-')} ${esc(b?.detail||'')}</p><p><b>상태:</b> <span class="tag">${esc(p.status)}</span></p><p><b>관심사·메모:</b><br>${esc(p.memo||'-')}</p>
+ </div>
+ <div class="panel"><h2>만났던 날짜와 대화 내용</h2>
+ ${visits.length?visits.map(v=>`<div class="panel" style="background:#fbfcfd;margin:10px 0"><div class="row between"><b>${esc(v.date||'날짜 미입력')}</b><span class="tag">${esc(v.response||'방문')}</span></div><p><b>대화 주제:</b> ${esc(v.topic||'-')}</p><p><b>대화 내용:</b><br>${esc(v.memo||'-')}</p><p><b>전한 출판물:</b> ${esc(v.pub||'-')}</p><p><b>다음 방문:</b> ${esc(v.nextDate||'-')}</p></div>`).join(''):'<div class="empty">아직 방문 기록이 없습니다.</div>'}
+ </div>`);
+}else if(page==='areas'){
+shell('구역 관리','동네·구역을 등록하고 구역별 건물과 대상자를 모아봅니다.',`
+<div class="panel"><h2>새 구역 등록</h2><div class="row"><input id="areaName" placeholder="예: 충훈동"><input id="areaMemo" placeholder="메모 (선택)"><button onclick="addArea()">등록</button></div></div>
+<div class="panel"><h2>등록된 구역</h2>${db.areas.length?`<div class="tablewrap"><table><tr><th>구역명</th><th>건물</th><th>대상자</th><th>메모</th><th></th></tr>${db.areas.map(a=>`<tr><td><b>${esc(a.name)}</b></td><td>${db.buildings.filter(b=>b.areaId===a.id).length}</td><td>${db.people.filter(p=>p.areaId===a.id).length}</td><td>${esc(a.memo)}</td><td><button class="secondary" onclick="removeItem('areas','${a.id}')">삭제</button></td></tr>`).join('')}</table></div>`:'<div class="empty">아직 등록된 구역이 없습니다.</div>'}</div>`);
+}else if(page==='buildings'){
+shell('건물·주소 관리','빌라, 아파트, 단독주택 등 방문 장소를 구역과 연결합니다.',`
+<div class="panel"><h2>건물 등록</h2><div class="formgrid"><div><label>구역</label><select id="bArea">${options(db.areas)}</select></div><div><label>건물명</label><input id="bName" placeholder="예: 햇살빌라"></div><div><label>주소</label><input id="bAddress" placeholder="도로명 또는 지번 주소"></div><div><label>상세 정보</label><input id="bDetail" placeholder="동·출입구 등 (선택)"></div></div><label>메모</label><input id="bMemo" placeholder="건물 관련 참고사항"><p><button onclick="addBuilding()">건물 저장</button></p></div>
+<div class="panel"><h2>건물 목록</h2>${table(db.buildings,['건물명','구역','주소','상세'],b=>`<td>${esc(b.name)}</td><td>${esc(areaName(b.areaId))}</td><td>${esc(b.address)}</td><td>${esc(b.detail)}</td>`)}</div>`);
+}else if(page==='people'){
+shell('대상자 관리','대상자별 기본 정보와 재방문 약속을 관리합니다.',`
+<div class="panel"><h2>대상자 등록</h2><div class="formgrid"><div><label>구역</label><select id="pArea">${options(db.areas)}</select></div><div><label>건물</label><select id="pBuilding">${options(db.buildings)}</select></div><div><label>호칭·이름</label><input id="pName" placeholder="예: A 할머니 / 성함 대신 별칭 권장"></div><div><label>처음 만난 날짜</label><input id="pFirst" type="date"></div><div><label>다음 방문 예정일</label><input id="pNext" type="date"></div><div><label>연락·방문 상태</label><select id="pStatus"><option>재방문 희망</option><option>관심 있음</option><option>나중에 방문</option><option>방문 중단</option><option>성서 연구</option></select></div></div><label>관심사·기억할 점</label><textarea id="pMemo" placeholder="다음 대화에 도움이 되는 최소한의 메모"></textarea><p><button onclick="addPerson()">대상자 저장</button></p></div>
+<div class="panel"><h2>대상자 목록</h2>${table(db.people,['대상자','구역','건물','다음 방문','상태'],p=>`<td><b>${esc(p.name)}</b></td><td>${esc(areaName(p.areaId))}</td><td>${esc(buildingName(p.buildingId))}</td><td>${esc(p.nextDate||'-')}</td><td><span class="tag">${esc(p.status)}</span></td>`)}</div>`);
+}else if(page==='visits'){
+shell('방문 기록','만난 날짜마다 대화 내용과 전한 출판물을 별도로 기록합니다.',`
+<div class="panel"><h2>방문 기록 추가</h2><div class="formgrid"><div><label>대상자</label><select id="vPerson">${options(db.people)}</select></div><div><label>방문 날짜</label><input id="vDate" type="date" value="${today()}"></div><div><label>대화 주제</label><input id="vTopic" placeholder="예: 부활, 가족, 희망"></div><div><label>전한 출판물</label><input id="vPub" placeholder="예: 잡지, 팜플렛, 성경"></div><div><label>반응·관심 정도</label><select id="vResponse"><option>관심을 보임</option><option>보통</option><option>바빠서 짧게 대화</option><option>다음에 이야기하기로 함</option><option>관심 없음</option></select></div><div><label>다음 방문 예정일</label><input id="vNext" type="date"></div></div><label>대화 내용 및 전달 사항</label><textarea id="vMemo" placeholder="무슨 이야기를 나눴는지, 다음에 이어서 이야기할 점"></textarea><p><button onclick="addVisit()">방문 기록 저장</button></p></div>
+<div class="panel"><h2>전체 방문 이력</h2>${table(db.visits,['날짜','대상자','구역','대화 주제','출판물','반응'],v=>`<td>${esc(v.date)}</td><td>${esc(personName(v.personId))}</td><td>${esc(areaName(db.people.find(p=>p.id===v.personId)?.areaId))}</td><td>${esc(v.topic)}</td><td>${esc(v.pub)}</td><td>${esc(v.response)}</td>`)}</div>`);
+}else if(page==='schedule'){
+shell('재방문 일정','다음 방문 예정일 기준으로 정렬합니다.',`<div class="panel"><h2>일정 목록</h2>${dueList(true)}</div>`);
+}else if(page==='topics'){
+shell('관심사·대화 주제','자주 다루는 성경 주제와 다음에 이어갈 질문을 모아둡니다.',`
+<div class="panel"><h2>주제 등록</h2><div class="row"><input id="topicName" placeholder="예: 부활의 희망"><input id="topicNote" placeholder="관련 성구·이어갈 질문"><button onclick="addSimple('topics','topicName','topicNote')">등록</button></div></div><div class="panel"><h2>주제 목록</h2>${simpleTable(db.topics)}</div>`);
+}else if(page==='publications'){
+shell('출판물 기록','전한 출판물의 종류와 관련 메모를 관리합니다.',`
+<div class="panel"><h2>출판물 등록</h2><div class="row"><input id="pubName" placeholder="예: 파수대 / 깨어라! / 팜플렛"><input id="pubNote" placeholder="분류·간단한 메모"><button onclick="addSimple('publications','pubName','pubNote')">등록</button></div></div><div class="panel"><h2>출판물 목록</h2>${simpleTable(db.publications)}</div>`);
+}else if(page==='search'){
+shell('통합 검색','이름, 주소, 건물, 대화 주제, 출판물, 방문 메모를 한 번에 검색합니다.',`<div class="panel"><input class="search" id="q" placeholder="검색어 입력 (예: 충훈동, 부활, 햇살빌라)" oninput="doSearch()"><div id="results" class="empty">검색어를 입력하세요.</div></div>`);
+}else if(page==='reports'){
+shell('통계·보고서','현재 저장된 기록을 간단히 집계합니다.',`<div class="grid">${stat('구역',db.areas.length)}${stat('건물',db.buildings.length)}${stat('대상자',db.people.length)}${stat('방문',db.visits.length)}</div><div class="panel"><h2>구역별 현황</h2>${db.areas.map(a=>`<p><b>${esc(a.name)}</b> — 건물 ${db.buildings.filter(b=>b.areaId===a.id).length}개 · 대상자 ${db.people.filter(p=>p.areaId===a.id).length}명 · 방문 ${db.visits.filter(v=>db.people.find(p=>p.id===v.personId)?.areaId===a.id).length}회</p>`).join('')||'<div class="empty">등록된 구역이 없습니다.</div>'}</div>`);
+}else if(page==='backup'){
+const lastSyncStr = syncMeta.lastSyncedAt ? new Date(syncMeta.lastSyncedAt).toLocaleString('ko-KR') : '없음';
+shell('백업·설정','Google Drive 자동 동기화 및 JSON 백업/복원을 관리합니다.',`
+<div class="panel">
+  <h2>Google Drive 자동 동기화</h2>
+  <p class="muted">마지막 동기화: ${esc(lastSyncStr)}</p>
+  <label class="row" style="gap:8px;font-weight:600;cursor:pointer">
+    <input type="checkbox" id="autoSyncChk" style="width:auto" ${syncMeta.autoSync?'checked':''} onchange="setAutoSync(this.checked)">
+    변경 시 자동 동기화 사용
+  </label>
+  <div class="row" style="margin-top:12px">
+    <button onclick="syncNow('manual')">지금 동기화</button>
+    <button class="secondary" onclick="ensureToken(()=>syncNow('pull'))">클라우드에서 덮어쓰기</button>
+  </div>
+</div>
+<div class="panel"><h2>데이터 백업</h2><p class="muted">JSON 파일로 저장하면 나중에 이 앱에서 다시 불러올 수 있습니다.</p><button onclick="exportData()">백업 파일 다운로드</button></div>
+<div class="panel"><h2>다른 기기에서 가져오기</h2><input type="file" id="importFile" accept=".json,application/json"><p><button onclick="importData()">백업 파일 가져오기</button></p></div>
+<div class="panel"><h2>데이터 초기화</h2><p class="muted">모든 기록을 삭제합니다. 먼저 백업 파일을 내려받으세요.</p><button class="danger" onclick="clearData()">전체 데이터 삭제</button></div>`);
+}
+}
+function showPerson(personId){window.currentPersonId=personId;go('personDetail')}
+function table(arr,heads,renderRow){if(!arr.length)return '<div class="empty">등록된 항목이 없습니다.</div>';return `<div class="tablewrap"><table><tr>${heads.map(h=>`<th>${h}</th>`).join('')}<th>관리</th></tr>${arr.map(x=>`<tr>${renderRow(x)}<td><button class="secondary" onclick="removeAny('${x._type||''}','${x.id}')">삭제</button></td></tr>`).join('')}</table></div>`}
+function dueList(all=false){let ps=db.people.filter(p=>p.nextDate).sort((a,b)=>a.nextDate.localeCompare(b.nextDate));if(!all)ps=ps.filter(p=>p.nextDate<=today());if(!ps.length)return '<div class="empty">표시할 재방문 일정이 없습니다.</div>';return `<div class="tablewrap"><table><tr><th>예정일</th><th>대상자</th><th>구역</th><th>건물</th><th>상태</th></tr>${ps.map(p=>`<tr><td>${esc(p.nextDate)}</td><td><b>${esc(p.name)}</b></td><td>${esc(areaName(p.areaId))}</td><td>${esc(buildingName(p.buildingId))}</td><td><span class="tag">${esc(p.status)}</span></td></tr>`).join('')}</table></div>`}
+function simpleTable(arr){return arr.length?arr.map(x=>`<p>• <b>${esc(x.name)}</b> <span class="muted">${esc(x.note)}</span> <button class="secondary" onclick="removeItem('${arr===db.topics?'topics':'publications'}','${x.id}')">삭제</button></p>`).join(''):'<div class="empty">등록된 항목이 없습니다.</div>'}
+function id(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function addArea(){let name=$('#areaName').value.trim();if(!name)return alert('구역명을 입력하세요.');db.areas.push({id:id(),name,memo:$('#areaMemo').value});save();render()}
+function addBuilding(){let name=$('#bName').value.trim();if(!name)return alert('건물명을 입력하세요.');db.buildings.push({id:id(),name,areaId:$('#bArea').value,address:$('#bAddress').value,detail:$('#bDetail').value,memo:$('#bMemo').value});save();render()}
+function addPerson(){let name=$('#pName').value.trim();if(!name)return alert('대상자 호칭을 입력하세요.');db.people.push({id:id(),name,areaId:$('#pArea').value,buildingId:$('#pBuilding').value,firstDate:$('#pFirst').value,nextDate:$('#pNext').value,status:$('#pStatus').value,memo:$('#pMemo').value});save();render()}
+function addVisit(){let personId=$('#vPerson').value;if(!personId)return alert('먼저 대상자를 등록하세요.');let v={id:id(),personId,date:$('#vDate').value,topic:$('#vTopic').value,pub:$('#vPub').value,response:$('#vResponse').value,nextDate:$('#vNext').value,memo:$('#vMemo').value};db.visits.push(v);let p=db.people.find(x=>x.id===personId);if(p&&v.nextDate)p.nextDate=v.nextDate;save();render()}
+function addSimple(key,noteId,memoId){let name=$('#'+noteId).value.trim();if(!name)return alert('이름을 입력하세요.');db[key].push({id:id(),name,note:$('#'+memoId).value});save();render()}
+function removeItem(key,i){if(confirm('삭제할까요?')){db[key]=db[key].filter(x=>x.id!==i);save();render()}}
+function removeAny(key,i){let keys=['areas','buildings','people','visits'];for(let k of keys){if(db[k].some(x=>x.id===i)){removeItem(k,i);return}}}
+function doSearch(){let q=$('#q').value.trim().toLowerCase(),out=[];if(!q){$('#results').innerHTML='검색어를 입력하세요.';return}
+db.areas.forEach(x=>{if(JSON.stringify(x).toLowerCase().includes(q))out.push('구역: '+x.name)});
+db.buildings.forEach(x=>{if(JSON.stringify({...x,area:areaName(x.areaId)}).toLowerCase().includes(q))out.push('건물: '+x.name+' · '+areaName(x.areaId)+' · '+x.address)});
+db.people.forEach(x=>{if(JSON.stringify({...x,area:areaName(x.areaId),building:buildingName(x.buildingId)}).toLowerCase().includes(q))out.push('대상자: '+x.name+' · '+areaName(x.areaId)+' · '+buildingName(x.buildingId))});
+db.visits.forEach(x=>{if(JSON.stringify({...x,person:personName(x.personId),area:areaName(db.people.find(p=>p.id===x.personId)?.areaId)}).toLowerCase().includes(q))out.push('방문: '+x.date+' · '+personName(x.personId)+' · '+x.topic+' · '+x.pub+' · '+x.memo)});
+$('#results').innerHTML=out.length?out.map(x=>`<p class="panel">${esc(x)}</p>`).join(''):'일치하는 기록이 없습니다.'}
+function exportData(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='재방문노트_백업_'+today()+'.json';a.click();URL.revokeObjectURL(a.href)}
+function importData(){let f=$('#importFile').files[0];if(!f)return alert('백업 파일을 선택하세요.');let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!x.areas||!x.people||!x.visits)throw 0;if(!confirm('현재 데이터에 덮어씁니다. 계속할까요?'))return;db=normalizeDb(x);save();render();alert('가져오기가 완료됐습니다.')}catch(e){alert('올바른 백업 파일이 아닙니다.')}};r.readAsText(f)}
+function clearData(){if(confirm('정말 모든 기록을 삭제할까요?')){db=emptyDb();save();render()}}
+
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible' && syncMeta.autoSync && hasValidToken()){
+    syncNow('auto').catch(()=>{});
+  }
+});
+window.addEventListener('load', () => {
+  updateAuthUi();
+  render();
+  if(syncMeta.autoSync && hasValidToken()){
+    syncNow('auto').catch(()=>{});
+  }
+  setInterval(() => {
+    if(document.visibilityState === 'visible' && syncMeta.autoSync && hasValidToken()){
+      syncNow('auto').catch(()=>{});
+    }
+  }, 60000);
+});
+</script>
+</body></html>
