@@ -7,7 +7,7 @@
 <title>재방문 노트</title>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
-:root{--navy:#243b53;--blue:#426b8a;--bg:#f4f6f8;--card:#fff;--line:#e4e9ee;--muted:#718096;--text:#243447;--green:#287a5a;--amber:#9a6818}
+:root{--navy:#243b53;--blue:#426b8a;--bg:#f4f6f8;--card:#fff;--line:#e4e9ee;--muted:#718096;--text:#243447}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Noto Sans KR",sans-serif}
 header{background:var(--navy);color:white;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
 .brand{font-weight:800;font-size:20px}.sub{font-size:12px;color:#d4e0e9}
@@ -40,7 +40,7 @@ textarea{min-height:82px;resize:vertical}label{display:block;font-size:13px;font
 .notice{background:#fff8e9;border:1px solid #f0dfb8;color:#75541c;padding:12px 14px;border-radius:10px;font-size:13px}
 .small{font-size:12px}.itemtitle{font-weight:750}
 .modal-backdrop{position:fixed;inset:0;background:#0f1d2b80;display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
-.modal{background:#fff;border-radius:14px;max-width:620px;width:100%;max-height:90vh;overflow:auto;padding:22px;box-shadow:0 16px 40px #00000030}
+.modal{background:#fff;border-radius:14px;max-width:620px;width:100%;max-height:90vh;overflow:auto;padding:22px}
 footer{padding:16px;color:#8a96a3;text-align:center;font-size:12px}
 @media(max-width:800px){.layout{display:block}nav{display:flex;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:7px;position:sticky;top:65px;z-index:4}nav button{white-space:nowrap;width:auto;padding:9px 12px}.menuhead{display:none}main{padding:17px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.formgrid{grid-template-columns:1fr}header{padding:14px 16px}}
 </style>
@@ -81,7 +81,7 @@ footer{padding:16px;color:#8a96a3;text-align:center;font-size:12px}
 
 <div id="editModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeEditModal()">
   <div class="modal">
-    <div class="row between"><h2 id="editTitle" style="margin:0">항목 수정</h2><button class="sm secondary" onclick="closeEditModal()">닫기</button></div>
+    <div class="row between"><h2 id="editTitle" style="margin:0">수정</h2><button class="sm secondary" onclick="closeEditModal()">닫기</button></div>
     <div id="editBody"></div>
     <div class="row" style="justify-content:flex-end;margin-top:16px">
       <button class="secondary" onclick="closeEditModal()">취소</button>
@@ -108,134 +108,211 @@ function normalizeDb(raw){
 
 let db = normalizeDb(JSON.parse(localStorage.getItem(KEY) || 'null'));
 let syncMeta = Object.assign({
-  updatedAt: 0,
-  lastSyncedAt: 0,
-  autoSync: true,
-  driveFileId: null,
-  token: null,
-  tokenExpiresAt: 0
+  updatedAt: 0, lastSyncedAt: 0, autoSync: true, driveFileId: null, token: null, tokenExpiresAt: 0
 }, JSON.parse(localStorage.getItem(META_KEY) || 'null') || {});
 
-let page = 'home';
-let tokenClient = null;
-let pushTimer = null;
-let syncing = false;
-let pendingAuthCallback = null;
-
+let page = 'home', tokenClient = null, pushTimer = null, syncing = false, pendingAuthCallback = null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const saveMeta = () => localStorage.setItem(META_KEY, JSON.stringify(syncMeta));
 const today = () => new Date().toISOString().slice(0,10);
+const id = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
-function setSyncStatus(text){
-  const el = $('#syncStatus');
-  if(el) el.textContent = text;
-}
+function setSyncStatus(t){const el=$('#syncStatus');if(el)el.textContent=t;}
+function hasValidToken(){return Boolean(syncMeta.token && Date.now() < (syncMeta.tokenExpiresAt||0)-10000);}
+function updateAuthUi(){const b=$('#authBtn');if(!b)return;const a=hasValidToken();b.textContent=a?'연결 해제':'Google 연결';b.className=a?'sm secondary':'sm';}
 
-function updateAuthUi(){
-  const btn = $('#authBtn');
-  if(!btn) return;
-  const authed = hasValidToken();
-  btn.textContent = authed ? '연결 해제' : 'Google 연결';
-  btn.className = authed ? 'sm secondary' : 'sm';
-}
-
-function hasValidToken(){
-  return Boolean(syncMeta.token && Date.now() < (syncMeta.tokenExpiresAt || 0) - 10000);
-}
-
-function save(options = {skipRemote:false}){
-  if(!options.skipRemote){
-    syncMeta.updatedAt = Date.now();
-  }
+function save(options={skipRemote:false}){
+  if(!options.skipRemote) syncMeta.updatedAt = Date.now();
   localStorage.setItem(KEY, JSON.stringify(db));
   saveMeta();
-  if(!options.skipRemote && syncMeta.autoSync && hasValidToken()){
-    schedulePush();
-  }
+  if(!options.skipRemote && syncMeta.autoSync && hasValidToken()) schedulePush();
 }
-
-function schedulePush(){
-  clearTimeout(pushTimer);
-  setSyncStatus('변경됨 · 저장 대기');
-  pushTimer = setTimeout(() => {
-    syncNow('push').catch(()=>{});
-  }, 2000);
-}
+function schedulePush(){clearTimeout(pushTimer);setSyncStatus('변경됨 · 저장 대기');pushTimer=setTimeout(()=>syncNow('push').catch(()=>{}),2000);}
 
 function initTokenClient(){
-  if(!window.google?.accounts?.oauth2 || !GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.startsWith('여기에_')) return;
-  if(tokenClient) return;
+  if(!window.google?.accounts?.oauth2 || !GOOGLE_CLIENT_ID || tokenClient) return;
   tokenClient = google.accounts.oauth2.initTokenClient({
-    client_id: GOOGLE_CLIENT_ID,
-    scope: DRIVE_SCOPE,
+    client_id: GOOGLE_CLIENT_ID, scope: DRIVE_SCOPE,
     callback: async (resp) => {
-      if(resp.error){
-        setSyncStatus('로그인 오류');
-        alert('Google 연결에 실패했습니다: ' + resp.error);
-        return;
-      }
+      if(resp.error){setSyncStatus('로그인 오류');alert('Google 연결 실패: '+resp.error);return;}
       syncMeta.token = resp.access_token;
-      syncMeta.tokenExpiresAt = Date.now() + (Number(resp.expires_in || 3600) * 1000);
-      saveMeta();
-      updateAuthUi();
-      const cb = pendingAuthCallback;
-      pendingAuthCallback = null;
-      if(cb) await cb();
-      else await syncNow('auto');
+      syncMeta.tokenExpiresAt = Date.now() + (Number(resp.expires_in||3600)*1000);
+      saveMeta(); updateAuthUi();
+      const cb = pendingAuthCallback; pendingAuthCallback = null;
+      if(cb) await cb(); else await syncNow('auto');
     }
   });
 }
-
 function ensureToken(onReady){
   if(hasValidToken()) return onReady();
-  if(!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.startsWith('여기에_')){
-    alert('먼저 코드 상단의 GOOGLE_CLIENT_ID를 설정하세요.');
-    return;
-  }
   initTokenClient();
-  if(!tokenClient){
-    alert('Google 로그인 스크립트를 아직 불러오지 못했습니다. 잠시 후 다시 시도하세요.');
-    return;
-  }
+  if(!tokenClient){alert('Google 로그인 스크립트를 불러오지 못했습니다.');return;}
   pendingAuthCallback = onReady;
-  tokenClient.requestAccessToken({prompt: ''});
+  tokenClient.requestAccessToken({prompt:''});
 }
-
 function toggleAuth(){
   if(hasValidToken()){
-    if(window.google?.accounts?.oauth2?.revoke && syncMeta.token){
-      google.accounts.oauth2.revoke(syncMeta.token, ()=>{});
-    }
-    syncMeta.token = null;
-    syncMeta.tokenExpiresAt = 0;
-    saveMeta();
-    updateAuthUi();
-    setSyncStatus('연결 해제됨');
-    return;
+    if(window.google?.accounts?.oauth2?.revoke && syncMeta.token) google.accounts.oauth2.revoke(syncMeta.token,()=>{});
+    syncMeta.token=null;syncMeta.tokenExpiresAt=0;saveMeta();updateAuthUi();setSyncStatus('연결 해제됨');return;
   }
-  ensureToken(() => syncNow('auto'));
+  ensureToken(()=>syncNow('auto'));
 }
-
-async function driveFetch(url, init = {}){
-  const headers = Object.assign({}, init.headers || {}, {
-    'Authorization': 'Bearer ' + syncMeta.token
-  });
-  const res = await fetch(url, Object.assign({}, init, {headers}));
-  if(res.status === 401){
-    syncMeta.token = null;
-    syncMeta.tokenExpiresAt = 0;
-    saveMeta();
-    updateAuthUi();
-    throw new Error('인증이 만료되었습니다. 다시 연결해 주세요.');
-  }
-  if(!res.ok) throw new Error('Drive 요청 실패 (' + res.status + ')');
+async function driveFetch(url,init={}){
+  const res=await fetch(url,Object.assign({},init,{headers:Object.assign({},init.headers||{},{'Authorization':'Bearer '+syncMeta.token})}));
+  if(res.status===401){syncMeta.token=null;syncMeta.tokenExpiresAt=0;saveMeta();updateAuthUi();throw new Error('인증이 만료되었습니다.');}
+  if(!res.ok) throw new Error('Drive 요청 실패 ('+res.status+')');
   return res;
 }
-
 async function findRemoteFile(){
-  const q = encodeURIC
+  const q=encodeURIComponent(`name='${SYNC_FILE_NAME}' and trashed=false`);
+  const res=await driveFetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)`);
+  const d=await res.json();return d.files?.[0]||null;
+}
+async function downloadRemote(fileId){const res=await driveFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);return await res.json();}
+async function uploadRemote(payload,fileId){
+  const bodyStr=JSON.stringify(payload);
+  if(fileId){await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:bodyStr});return fileId;}
+  const b='revisit_'+Math.random().toString(36).slice(2);
+  const meta=JSON.stringify({name:SYNC_FILE_NAME,parents:['appDataFolder']});
+  const mp=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${bodyStr}\r\n--${b}--`;
+  const res=await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':`multipart/related; boundary=${b}`},body:mp});
+  return (await res.json()).id;
+}
+async function syncNow(mode='auto'){
+  if(!hasValidToken()){if(mode==='manual')ensureToken(()=>syncNow('manual'));return;}
+  if(syncing)return;syncing=true;setSyncStatus('동기화 중...');
+  try{
+    const rf=await findRemoteFile();if(rf)syncMeta.driveFileId=rf.id;
+    if(mode==='pull'){
+      if(!rf){setSyncStatus('원격 파일 없음');return;}
+      const rp=await downloadRemote(rf.id);db=normalizeDb(rp.data);syncMeta.updatedAt=Number(rp.updatedAt||Date.now());syncMeta.lastSyncedAt=Date.now();save({skipRemote:true});render();setSyncStatus('가져오기 완료');return;
+    }
+    const rp=rf?await downloadRemote(rf.id):null;
+    const ru=Number(rp?.updatedAt||0), lu=Number(syncMeta.updatedAt||0);
+    if(mode==='push'||lu>=ru){
+      const id=await uploadRemote({version:1,updatedAt:lu||Date.now(),data:db},syncMeta.driveFileId);
+      syncMeta.driveFileId=id;syncMeta.lastSyncedAt=Date.now();saveMeta();
+      setSyncStatus('동기화됨 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
+    }else if(rp?.data){
+      db=normalizeDb(rp.data);syncMeta.updatedAt=ru;syncMeta.lastSyncedAt=Date.now();save({skipRemote:true});render();
+      setSyncStatus('최신본 반영됨 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
+    }
+  }catch(e){setSyncStatus('동기화 실패');if(mode==='manual')alert(e.message||'동기화 오류');}
+  finally{syncing=false;}
+}
+function setAutoSync(v){syncMeta.autoSync=Boolean(v);saveMeta();if(syncMeta.autoSync&&hasValidToken())syncNow('auto');}
 
-});
+function go(p){page=p;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));render();}
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(b)go(b.dataset.page);});
+const options=(arr,sel='',lbl='선택하세요')=>`<option value="">${lbl}</option>`+arr.map(x=>`<option value="${esc(x.id)}" ${x.id===sel?'selected':''}>${esc(x.name)}</option>`).join('');
+const areaName=id=>db.areas.find(x=>x.id===id)?.name||'-';
+const buildingName=id=>db.buildings.find(x=>x.id===id)?.name||'-';
+const personName=id=>db.people.find(x=>x.id===id)?.name||'-';
+const shell=(t,d,b)=>$('#main').innerHTML=`<h1>${t}</h1><div class="muted">${d||''}</div>${b}`;
+const stat=(l,n,d='')=>`<div class="card"><div class="muted">${l}</div><div class="stat">${n}</div><div class="muted">${d}</div></div>`;
+
+function closeEditModal(){$('#editModal').classList.add('hidden');$('#editBody').innerHTML='';$('#editSaveBtn').onclick=null;}
+function editItem(key,itemId){
+  const item=db[key]?.find(x=>x.id===itemId);if(!item)return;
+  $('#editTitle').textContent='수정';
+  if(key==='areas'){
+    $('#editBody').innerHTML=`<label>구역명</label><input id="e1" value="${esc(item.name)}"><label>메모</label><input id="e2" value="${esc(item.memo||'')}">`;
+    $('#editSaveBtn').onclick=()=>{const n=$('#e1').value.trim();if(!n)return alert('구역명을 입력하세요.');item.name=n;item.memo=$('#e2').value;save();closeEditModal();render();};
+  }else if(key==='buildings'){
+    $('#editBody').innerHTML=`<label>구역</label><select id="e1">${options(db.areas,item.areaId)}</select><label>건물명</label><input id="e2" value="${esc(item.name)}"><label>주소</label><input id="e3" value="${esc(item.address||'')}">`;
+    $('#editSaveBtn').onclick=()=>{const n=$('#e2').value.trim();if(!n)return alert('건물명을 입력하세요.');item.areaId=$('#e1').value;item.name=n;item.address=$('#e3').value;save();closeEditModal();render();};
+  }else if(key==='people'){
+    $('#editBody').innerHTML=`<label>호칭·이름</label><input id="e1" value="${esc(item.name)}"><label>다음 방문 예정일</label><input id="e2" type="date" value="${esc(item.nextDate||'')}"><label>메모</label><textarea id="e3">${esc(item.memo||'')}</textarea>`;
+    $('#editSaveBtn').onclick=()=>{const n=$('#e1').value.trim();if(!n)return alert('이름을 입력하세요.');item.name=n;item.nextDate=$('#e2').value;item.memo=$('#e3').value;save();closeEditModal();render();};
+  }else if(key==='visits'){
+    $('#editBody').innerHTML=`<label>방문 날짜</label><input id="e1" type="date" value="${esc(item.date||'')}"><label>대화 주제</label><input id="e2" value="${esc(item.topic||'')}"><label>대화 내용</label><textarea id="e3">${esc(item.memo||'')}</textarea>`;
+    $('#editSaveBtn').onclick=()=>{item.date=$('#e1').value;item.topic=$('#e2').value;item.memo=$('#e3').value;save();closeEditModal();render();};
+  }else if(key==='topics'||key==='publications'){
+    $('#editBody').innerHTML=`<label>이름</label><input id="e1" value="${esc(item.name)}"><label>메모</label><input id="e2" value="${esc(item.note||'')}">`;
+    $('#editSaveBtn').onclick=()=>{const n=$('#e1').value.trim();if(!n)return alert('이름을 입력하세요.');item.name=n;item.note=$('#e2').value;save();closeEditModal();render();};
+  }
+  $('#editModal').classList.remove('hidden');
+}
+
+function render(){
+  try{
+    if(page==='home'){
+      const due=db.people.filter(p=>p.nextDate&&p.nextDate<=today()).length;
+      shell('대시보드','오늘의 재방문 현황과 최근 활동을 확인하세요.',`
+      <div class="grid">${stat('관리 구역',db.areas.length)}${stat('건물',db.buildings.length)}${stat('대상자',db.people.length)}${stat('방문 기록',db.visits.length)}</div>
+      <div class="panel"><h2>다가오는 재방문 (${due})</h2>${dueList()}</div>`);
+    }else if(page==='overview'){
+      const cards=db.areas.map(a=>{
+        const bs=db.buildings.filter(b=>b.areaId===a.id);
+        return `<div class="panel"><h2>${esc(a.name)}</h2>${bs.map(b=>{
+          const ps=db.people.filter(p=>p.buildingId===b.id);
+          return `<div class="panel" style="background:#fbfcfd"><b>⌂ ${esc(b.name)}</b> <span class="muted">${esc(b.address||'')}</span>${ps.map(p=>`<div><button class="secondary sm" style="margin-top:6px" onclick="showPerson('${p.id}')">♙ ${esc(p.name)} (${esc(p.nextDate||'일정 미정')})</button></div>`).join('')}</div>`;
+        }).join('')||'<div class="empty">건물 없음</div>'}</div>`;
+      }).join('');
+      shell('구역별 한눈에 보기','대상자를 누르면 상세 기록이 열립니다.',cards||'<div class="panel empty">등록된 구역이 없습니다.</div>');
+    }else if(page==='personDetail'){
+      const p=db.people.find(x=>x.id===window.currentPersonId);if(!p){go('overview');return;}
+      const visits=db.visits.filter(v=>v.personId===p.id);
+      shell(p.name,'상세 정보',`<div class="row"><button class="secondary" onclick="go('overview')">← 목록</button><button onclick="editItem('people','${p.id}')">수정</button></div><div class="panel"><p><b>다음 방문:</b> ${esc(p.nextDate||'-')}</p><p><b>메모:</b> ${esc(p.memo||'-')}</p></div><div class="panel"><h2>방문 이력</h2>${visits.map(v=>`<div class="panel"><b>${esc(v.date||'')}</b> · ${esc(v.topic||'')} <button class="sm secondary" onclick="editItem('visits','${v.id}')">수정</button><p>${esc(v.memo||'')}</p></div>`).join('')||'<div class="empty">기록 없음</div>'}</div>`);
+    }else if(page==='areas'){
+      shell('구역 관리','',`<div class="panel"><div class="row"><input id="areaName" placeholder="예: 충훈동"><input id="areaMemo" placeholder="메모"><button onclick="addArea()">등록</button></div></div><div class="panel">${table('areas',db.areas,['구역명','메모'],a=>`<td><b>${esc(a.name)}</b></td><td>${esc(a.memo||'')}</td>`)}</div>`);
+    }else if(page==='buildings'){
+      shell('건물·주소 관리','',`<div class="panel"><div class="formgrid"><select id="bArea">${options(db.areas)}</select><input id="bName" placeholder="건물명"><input id="bAddress" placeholder="주소"><input id="bDetail" placeholder="상세"></div><p><button onclick="addBuilding()">저장</button></p></div><div class="panel">${table('buildings',db.buildings,['건물명','구역','주소'],b=>`<td>${esc(b.name)}</td><td>${esc(areaName(b.areaId))}</td><td>${esc(b.address||'')}</td>`)}</div>`);
+    }else if(page==='people'){
+      shell('대상자 관리','',`<div class="panel"><div class="formgrid"><select id="pArea">${options(db.areas)}</select><select id="pBuilding">${options(db.buildings)}</select><input id="pName" placeholder="호칭·이름"><input id="pNext" type="date"></div><textarea id="pMemo" placeholder="메모"></textarea><p><button onclick="addPerson()">저장</button></p></div><div class="panel">${table('people',db.people,['대상자','구역','다음 방문'],p=>`<td><b>${esc(p.name)}</b></td><td>${esc(areaName(p.areaId))}</td><td>${esc(p.nextDate||'-')}</td>`)}</div>`);
+    }else if(page==='visits'){
+      shell('방문 기록','',`<div class="panel"><div class="formgrid"><select id="vPerson">${options(db.people)}</select><input id="vDate" type="date" value="${today()}"><input id="vTopic" placeholder="대화 주제"><input id="vNext" type="date"></div><textarea id="vMemo" placeholder="대화 내용"></textarea><p><button onclick="addVisit()">저장</button></p></div><div class="panel">${table('visits',db.visits,['날짜','대상자','주제'],v=>`<td>${esc(v.date||'')}</td><td>${esc(personName(v.personId))}</td><td>${esc(v.topic||'')}</td>`)}</div>`);
+    }else if(page==='schedule'){
+      shell('재방문 일정','',`<div class="panel">${dueList(true)}</div>`);
+    }else if(page==='topics'){
+      shell('관심사·대화 주제','',`<div class="panel"><div class="row"><input id="topicName" placeholder="주제"><input id="topicNote" placeholder="메모"><button onclick="addSimple('topics','topicName','topicNote')">등록</button></div></div><div class="panel">${simpleTable('topics',db.topics)}</div>`);
+    }else if(page==='publications'){
+      shell('출판물 기록','',`<div class="panel"><div class="row"><input id="pubName" placeholder="출판물"><input id="pubNote" placeholder="메모"><button onclick="addSimple('publications','pubName','pubNote')">등록</button></div></div><div class="panel">${simpleTable('publications',db.publications)}</div>`);
+    }else if(page==='search'){
+      shell('통합 검색','',`<div class="panel"><input class="search" id="q" oninput="doSearch()" placeholder="검색어"><div id="results" class="empty">검색어를 입력하세요.</div></div>`);
+    }else if(page==='reports'){
+      shell('통계·보고서','',`<div class="grid">${stat('구역',db.areas.length)}${stat('건물',db.buildings.length)}${stat('대상자',db.people.length)}${stat('방문',db.visits.length)}</div>`);
+    }else if(page==='backup'){
+      const last=syncMeta.lastSyncedAt?new Date(syncMeta.lastSyncedAt).toLocaleString('ko-KR'):'없음';
+      shell('백업·설정','',`
+      <div class="panel"><h2>Google Drive 자동 동기화</h2><p class="muted">마지막 동기화: ${esc(last)}</p><div class="row"><button onclick="syncNow('manual')">지금 동기화</button><button class="secondary" onclick="ensureToken(()=>syncNow('pull'))">클라우드에서 덮어쓰기</button></div></div>
+      <div class="panel"><h2>백업</h2><button onclick="exportData()">백업 파일 다운로드</button></div>
+      <div class="panel"><h2>가져오기</h2><input type="file" id="importFile" accept=".json,application/json"><p><button onclick="importData()">백업 파일 가져오기</button></p></div>
+      <div class="panel"><h2>초기화</h2><button class="danger" onclick="clearData()">전체 데이터 삭제</button></div>`);
+    }
+  }catch(err){
+    $('#main').innerHTML=`<div class="notice"><b>화면 렌더링 오류:</b> ${esc(err.message||err)}<br><button class="sm" style="margin-top:8px" onclick="exportData()">백업 먼저 받기</button></div>`;
+  }
+}
+
+function showPerson(personId){window.currentPersonId=personId;go('personDetail');}
+function table(key,arr,heads,renderRow){
+  if(!arr.length)return '<div class="empty">등록된 항목이 없습니다.</div>';
+  return `<div class="tablewrap"><table><tr>${heads.map(h=>`<th>${h}</th>`).join('')}<th>관리</th></tr>${arr.map(x=>`<tr>${renderRow(x)}<td><div class="actions"><button class="sm secondary" onclick="editItem('${key}','${x.id}')">수정</button><button class="sm secondary" onclick="removeItem('${key}','${x.id}')">삭제</button></div></td></tr>`).join('')}</table></div>`;
+}
+function dueList(all=false){
+  let ps=db.people.filter(p=>p.nextDate).sort((a,b)=>a.nextDate.localeCompare(b.nextDate));
+  if(!all)ps=ps.filter(p=>p.nextDate<=today());
+  if(!ps.length)return '<div class="empty">일정이 없습니다.</div>';
+  return `<div class="tablewrap"><table><tr><th>예정일</th><th>대상자</th><th>구역</th></tr>${ps.map(p=>`<tr><td>${esc(p.nextDate)}</td><td><b>${esc(p.name)}</b></td><td>${esc(areaName(p.areaId))}</td></tr>`).join('')}</table></div>`;
+}
+function simpleTable(key,arr){
+  return arr.length?arr.map(x=>`<p>• <b>${esc(x.name)}</b> <span class="muted">${esc(x.note||'')}</span> <button class="sm secondary" onclick="editItem('${key}','${x.id}')">수정</button> <button class="sm secondary" onclick="removeItem('${key}','${x.id}')">삭제</button></p>`).join(''):'<div class="empty">항목 없음</div>';
+}
+function addArea(){const n=$('#areaName').value.trim();if(!n)return alert('구역명을 입력하세요.');db.areas.push({id:id(),name:n,memo:$('#areaMemo').value});save();render();}
+function addBuilding(){const n=$('#bName').value.trim();if(!n)return alert('건물명을 입력하세요.');db.buildings.push({id:id(),name:n,areaId:$('#bArea').value,address:$('#bAddress').value,detail:$('#bDetail').value});save();render();}
+function addPerson(){const n=$('#pName').value.trim();if(!n)return alert('이름을 입력하세요.');db.people.push({id:id(),name:n,areaId:$('#pArea').value,buildingId:$('#pBuilding').value,nextDate:$('#pNext').value,memo:$('#pMemo').value});save();render();}
+function addVisit(){const pid=$('#vPerson').value;if(!pid)return alert('대상자를 선택하세요.');const v={id:id(),personId:pid,date:$('#vDate').value,topic:$('#vTopic').value,nextDate:$('#vNext').value,memo:$('#vMemo').value};db.visits.push(v);const p=db.people.find(x=>x.id===pid);if(p&&v.nextDate)p.nextDate=v.nextDate;save();render();}
+function addSimple(key,a,b){const n=$('#'+a).value.trim();if(!n)return alert('이름을 입력하세요.');db[key].push({id:id(),name:n,note:$('#'+b).value});save();render();}
+function removeItem(key,i){if(confirm('삭제할까요?')){db[key]=db[key].filter(x=>x.id!==i);save();render();}}
+function doSearch(){const q=$('#q').value.trim().toLowerCase(),out=[];if(!q){$('#results').innerHTML='검색어를 입력하세요.';return;}db.people.forEach(x=>{if(JSON.stringify(x).toLowerCase().includes(q))out.push('대상자: '+x.name);});$('#results').innerHTML=out.length?out.map(x=>`<p class="panel">${esc(x)}</p>`).join(''):'없음';}
+function exportData(){const b=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='재방문노트_백업_'+today()+'.json';a.click();URL.revokeObjectURL(a.href);}
+function importData(){const f=$('#importFile').files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);db=normalizeDb(x);save();render();alert('가져오기 완료');}catch(e){alert('올바른 백업 파일이 아닙니다.');}};r.readAsText(f);}
+function clearData(){if(confirm('모든 기록을 삭제할까요?')){db=emptyDb();save();render();}}
+
+window.addEventListener('load',()=>{updateAuthUi();render();if(syncMeta.autoSync&&hasValidToken())syncNow('auto').catch(()=>{});});
 </script>
-</body></html>
+</body>
+</html>
+
