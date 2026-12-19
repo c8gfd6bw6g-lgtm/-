@@ -43,8 +43,18 @@ tr.clickable:hover{background:#f5f8fb}
 .small{font-size:12px}.itemtitle{font-weight:750}
 .modal-backdrop{position:fixed;inset:0;background:#0f1d2b80;display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
 .modal{background:#fff;border-radius:14px;max-width:620px;width:100%;max-height:90vh;overflow:auto;padding:22px}
+.cal-head{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;font-weight:700;color:#64748b;margin-bottom:6px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-day{background:#fbfcfd;border:1px solid var(--line);border-radius:10px;min-height:66px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;cursor:pointer}
+.cal-day.muted-day{opacity:.35}
+.cal-day.today{border-color:var(--blue);font-weight:700}
+.cal-day.selected{background:#eaf0f5;border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy)}
+.dots{display:flex;gap:4px;min-height:8px;align-items:center}
+.dot{width:6px;height:6px;border-radius:999px;background:var(--navy)}
+.dot.due{background:#b86b19}
+.login-box{max-width:420px;margin:48px auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 8px 24px #1b344510}
 footer{padding:16px;color:#8a96a3;text-align:center;font-size:12px}
-@media(max-width:800px){.layout{display:block}nav{display:flex;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:7px;position:sticky;top:65px;z-index:4}nav button{white-space:nowrap;width:auto;padding:9px 12px}.menuhead{display:none}main{padding:17px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.formgrid{grid-template-columns:1fr}header{padding:14px 16px}}
+@media(max-width:800px){.layout{display:block}nav{display:flex;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:7px;position:sticky;top:65px;z-index:4}nav button{white-space:nowrap;width:auto;padding:9px 12px}.menuhead{display:none}main{padding:17px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.formgrid{grid-template-columns:1fr}header{padding:14px 16px}.cal-day{min-height:56px;padding:6px 4px}}
 </style>
 </head>
 <body>
@@ -54,12 +64,14 @@ footer{padding:16px;color:#8a96a3;text-align:center;font-size:12px}
     <div class="sub">구역 · 건물 · 대상자 · 방문 이력을 한곳에서</div>
   </div>
   <div class="syncbar">
+    <span id="sessionPill" class="syncpill">로그아웃됨</span>
     <span id="syncStatus" class="syncpill">동기화 대기</span>
     <button id="syncBtn" class="sm secondary" onclick="syncNow('manual')">지금 동기화</button>
     <button id="authBtn" class="sm" onclick="toggleAuth()">Google 연결</button>
+    <button id="sessionBtn" class="sm secondary" onclick="toggleSession()">로그인</button>
   </div>
 </header>
-<div class="layout">
+<div id="appShell" class="layout hidden">
 <nav id="nav">
 <div class="menuhead">업무 홈</div>
 <button class="active" data-page="home">▦ 대시보드</button>
@@ -71,7 +83,7 @@ footer{padding:16px;color:#8a96a3;text-align:center;font-size:12px}
 <button data-page="people">♙ 대상자 관리</button>
 <div class="menuhead">재방문 활동</div>
 <button data-page="visits">▣ 방문 기록</button>
-<button data-page="schedule">◷ 재방문 일정</button>
+<button data-page="schedule">◷ 캘린더·일정</button>
 <button data-page="topics">♡ 관심사·대화 주제</button>
 <button data-page="publications">▧ 출판물 기록</button>
 <div class="menuhead">관리</div>
@@ -79,6 +91,18 @@ footer{padding:16px;color:#8a96a3;text-align:center;font-size:12px}
 <button data-page="backup">⚙ 백업·설정</button>
 </nav>
 <main id="main"></main>
+</div>
+
+<div id="loginGate" class="login-box">
+  <h2 style="margin-top:0">로그인</h2>
+  <p class="muted">로그아웃 버튼을 누르기 전까지 이 브라우저에 로그인 상태가 유지됩니다.</p>
+  <label>사용자 이름 또는 메모용 ID</label>
+  <input id="loginUser" placeholder="예: 내 계정">
+  <label>PIN / 암호 (선택)</label>
+  <input id="loginPin" type="password" placeholder="비워두어도 로그인 가능">
+  <div class="row" style="margin-top:16px">
+    <button onclick="submitLogin()">로그인 유지</button>
+  </div>
 </div>
 
 <div id="editModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeEditModal()">
@@ -92,6 +116,17 @@ footer{padding:16px;color:#8a96a3;text-align:center;font-size:12px}
   </div>
 </div>
 
+<div id="logoutModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeLogoutModal()">
+  <div class="modal" style="max-width:380px">
+    <h2 style="margin-top:0">로그아웃</h2>
+    <p class="muted" style="margin:8px 0 0">로그아웃 하시겠습니까? (저장된 데이터는 유지됩니다)</p>
+    <div class="row" style="justify-content:flex-end;margin-top:18px">
+      <button class="secondary" onclick="closeLogoutModal()">취소</button>
+      <button class="danger" onclick="confirmLogout()">로그아웃</button>
+    </div>
+  </div>
+</div>
+
 <footer>개인용 초기 버전 · 실제 주소와 민감한 개인정보는 꼭 필요한 범위에서만 기록하세요.</footer>
 <script>
 const GOOGLE_CLIENT_ID = '891921015076-v3pkimkjs69o6nv52755uq4nfo5s0m4q.apps.googleusercontent.com';
@@ -99,6 +134,7 @@ const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const SYNC_FILE_NAME = 'revisit_note_sync.json';
 const KEY = 'revisit_note_v1';
 const META_KEY = 'revisit_note_sync_meta_v1';
+const AUTH_KEY = 'revisit_note_auth_v1';
 
 const emptyDb = () => ({areas:[],buildings:[],people:[],visits:[],topics:[],publications:[]});
 function normalizeDb(raw){
@@ -112,13 +148,55 @@ let db = normalizeDb(JSON.parse(localStorage.getItem(KEY) || 'null'));
 let syncMeta = Object.assign({
   updatedAt: 0, lastSyncedAt: 0, autoSync: true, driveFileId: null, token: null, tokenExpiresAt: 0
 }, JSON.parse(localStorage.getItem(META_KEY) || 'null') || {});
+let authSession = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
 
 let page = 'home', tokenClient = null, pushTimer = null, syncing = false, pendingAuthCallback = null;
+let calMonth = new Date().toISOString().slice(0,7);
+let selectedDate = new Date().toISOString().slice(0,10);
+
 const $ = s => document.querySelector(s);
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const saveMeta = () => localStorage.setItem(META_KEY, JSON.stringify(syncMeta));
 const today = () => new Date().toISOString().slice(0,10);
 const id = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+function updateSessionUi(){
+  const loggedIn = Boolean(authSession && authSession.loggedIn);
+  $('#appShell').classList.toggle('hidden', !loggedIn);
+  $('#loginGate').classList.toggle('hidden', loggedIn);
+  $('#sessionPill').textContent = loggedIn ? (authSession.user || '로그인됨') : '로그아웃됨';
+  $('#sessionBtn').textContent = loggedIn ? '로그아웃' : '로그인';
+  if(loggedIn) render();
+}
+function submitLogin(){
+  const user = ($('#loginUser').value || '').trim() || '개인 사용자';
+  const pin = $('#loginPin').value || '';
+  if(authSession && authSession.pin && pin !== authSession.pin){
+    alert('암호가 일치하지 않습니다.');
+    return;
+  }
+  authSession = { loggedIn: true, user, pin: authSession?.pin || pin, since: Date.now() };
+  localStorage.setItem(AUTH_KEY, JSON.stringify(authSession));
+  updateSessionUi();
+}
+function closeLogoutModal(){
+  $('#logoutModal').classList.add('hidden');
+}
+function confirmLogout(){
+  authSession = Object.assign({}, authSession, { loggedIn: false });
+  localStorage.setItem(AUTH_KEY, JSON.stringify(authSession));
+  closeLogoutModal();
+  updateSessionUi();
+}
+function toggleSession(){
+  if(authSession && authSession.loggedIn){
+    $('#logoutModal').classList.remove('hidden');
+  }else{
+    $('#loginUser').value = authSession?.user || '';
+    $('#appShell').classList.add('hidden');
+    $('#loginGate').classList.remove('hidden');
+  }
+}
 
 function setSyncStatus(t){const el=$('#syncStatus');if(el)el.textContent=t;}
 function hasValidToken(){return Boolean(syncMeta.token && Date.now() < (syncMeta.tokenExpiresAt||0)-10000);}
@@ -209,10 +287,117 @@ function go(p){page=p;document.querySelectorAll('nav button').forEach(b=>b.class
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(b)go(b.dataset.page);});
 const options=(arr,sel='',lbl='선택하세요')=>`<option value="">${lbl}</option>`+arr.map(x=>`<option value="${esc(x.id)}" ${x.id===sel?'selected':''}>${esc(x.name)}</option>`).join('');
 const areaName=id=>db.areas.find(x=>x.id===id)?.name||'-';
-const buildingName=id=>db.buildings.find(x=>x.id===id)?.name||'-';
-const personName=id=>db.people.find(x=>x.id===id)?.name||'-';
+const buildingObj=id=>db.buildings.find(x=>x.id===id)||null;
+const buildingName=id=>buildingObj(id)?.name||'-';
+const personObj=id=>db.people.find(x=>x.id===id)||null;
+const personName=id=>personObj(id)?.name||'-';
 const shell=(t,d,b)=>$('#main').innerHTML=`<h1>${t}</h1><div class="muted">${d||''}</div>${b}`;
 const stat=(l,n,d='',target='')=>`<div class="card ${target?'clickable':''}" ${target?`onclick="go('${target}')"`:''}><div class="muted">${l}</div><div class="stat">${n}</div><div class="muted">${d}</div></div>`;
+
+function shiftMonth(delta){
+  const [y,m]=calMonth.split('-').map(Number);
+  const d=new Date(y,m-1+delta,1);
+  calMonth=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  render();
+}
+function selectCalDate(dateStr){
+  selectedDate=dateStr;
+  if(dateStr.slice(0,7)!==calMonth) calMonth=dateStr.slice(0,7);
+  render();
+}
+function calendarView(){
+  const [y,m]=calMonth.split('-').map(Number);
+  const first=new Date(y,m-1,1);
+  const startDow=first.getDay();
+  const daysInMonth=new Date(y,m,0).getDate();
+  const prevDays=new Date(y,m-1,0).getDate();
+
+  const visitMap={};
+  db.visits.forEach(v=>{if(v.date)(visitMap[v.date]=visitMap[v.date]||[]).push(v);});
+  const dueMap={};
+  db.people.forEach(p=>{if(p.nextDate)(dueMap[p.nextDate]=dueMap[p.nextDate]||[]).push(p);});
+
+  const cells=[];
+  for(let i=startDow-1;i>=0;i--){
+    const day=prevDays-i;
+    const prev=new Date(y,m-2,day);
+    const iso=`${prev.getFullYear()}-${String(prev.getMonth()+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    cells.push(`<div class="cal-day muted-day" onclick="selectCalDate('${iso}')"><span>${day}</span><span class="dots"></span></div>`);
+  }
+  for(let day=1;day<=daysInMonth;day++){
+    const iso=`${y}-${String(m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    const hasV=(visitMap[iso]||[]).length>0;
+    const hasD=(dueMap[iso]||[]).length>0;
+    const cls=['cal-day',iso===today()?'today':'',iso===selectedDate?'selected':''].filter(Boolean).join(' ');
+    cells.push(`<div class="${cls}" onclick="selectCalDate('${iso}')"><span>${day}</span><span class="dots">${hasV?'<i class="dot"></i>':''}${hasD?'<i class="dot due"></i>':''}</span></div>`);
+  }
+  const rem=(7-(cells.length%7))%7;
+  for(let i=1;i<=rem;i++){
+    const next=new Date(y,m,i);
+    const iso=`${next.getFullYear()}-${String(next.getMonth()+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`;
+    cells.push(`<div class="cal-day muted-day" onclick="selectCalDate('${iso}')"><span>${i}</span><span class="dots"></span></div>`);
+  }
+
+  const dayVisits=visitMap[selectedDate]||[];
+  const dayDues=dueMap[selectedDate]||[];
+
+  const detailHtml = `
+    <div class="panel" style="margin-top:14px">
+      <div class="row between">
+        <h2 style="margin:0">${esc(selectedDate)} 기록</h2>
+        <span class="muted">방문 ${dayVisits.length}건 · 예정 ${dayDues.length}건</span>
+      </div>
+      ${dayVisits.length ? dayVisits.map(v=>{
+        const p=personObj(v.personId);
+        const b=buildingObj(p?.buildingId);
+        return `<div class="panel" style="background:#fbfcfd;margin:10px 0">
+          <div class="row between">
+            <b>♙ ${esc(p?.name||'-')}</b>
+            <div class="actions">
+              <span class="tag">방문</span>
+              <button class="sm secondary" onclick="editItem('visits','${v.id}')">수정</button>
+              ${p?`<button class="sm secondary" onclick="showPerson('${p.id}')">상세</button>`:''}
+            </div>
+          </div>
+          <div class="muted" style="margin-top:4px">구역: ${esc(areaName(p?.areaId))} · 건물: ${esc(b?.name||'-')} · 위치: ${esc(b?.address||'-')} ${esc(b?.detail||'')}</div>
+          ${v.topic?`<p style="margin:6px 0 0"><b>주제:</b> ${esc(v.topic)}</p>`:''}
+          ${v.memo?`<p style="margin:4px 0 0">${esc(v.memo)}</p>`:''}
+        </div>`;
+      }).join('') : ''}
+      ${dayDues.length ? dayDues.map(p=>{
+        const b=buildingObj(p.buildingId);
+        return `<div class="panel" style="background:#fffaf2;margin:10px 0">
+          <div class="row between">
+            <b>♙ ${esc(p.name)}</b>
+            <div class="actions">
+              <span class="tag">예정</span>
+              <button class="sm secondary" onclick="showPerson('${p.id}')">상세</button>
+            </div>
+          </div>
+          <div class="muted" style="margin-top:4px">구역: ${esc(areaName(p.areaId))} · 건물: ${esc(b?.name||'-')} · 위치: ${esc(b?.address||'-')} ${esc(b?.detail||'')}</div>
+        </div>`;
+      }).join('') : ''}
+      ${(!dayVisits.length && !dayDues.length) ? '<div class="empty">이 날짜에 등록된 방문 또는 예정이 없습니다.</div>' : ''}
+    </div>`;
+
+  return `
+    <div class="panel">
+      <div class="row between" style="margin-bottom:12px">
+        <div class="row">
+          <button class="sm secondary" onclick="shiftMonth(-1)">‹ 이전</button>
+          <h2 style="margin:0">${y}년 ${m}월</h2>
+          <button class="sm secondary" onclick="shiftMonth(1)">다음 ›</button>
+        </div>
+        <div class="row small muted">
+          <span><i class="dot" style="display:inline-block;vertical-align:middle;margin-right:4px"></i>재방문한 날</span>
+          <span><i class="dot due" style="display:inline-block;vertical-align:middle;margin-right:4px"></i>예정일</span>
+        </div>
+      </div>
+      <div class="cal-head"><div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div></div>
+      <div class="cal-grid">${cells.join('')}</div>
+    </div>
+    ${detailHtml}`;
+}
 
 function closeEditModal(){$('#editModal').classList.add('hidden');$('#editBody').innerHTML='';$('#editSaveBtn').onclick=null;}
 function editItem(key,itemId){
@@ -238,12 +423,13 @@ function editItem(key,itemId){
 }
 
 function render(){
+  if(!(authSession && authSession.loggedIn)) return;
   try{
     if(page==='home'){
       const due=db.people.filter(p=>p.nextDate&&p.nextDate<=today()).length;
       shell('대시보드','카드를 누르면 해당 목록으로 바로 이동합니다.',`
       <div class="grid">${stat('관리 구역',db.areas.length,'','areas')}${stat('건물',db.buildings.length,'','buildings')}${stat('대상자',db.people.length,'','people')}${stat('방문 기록',db.visits.length,'','visits')}</div>
-      <div class="panel"><div class="row between"><h2 style="margin:0">다가오는 재방문 (${due})</h2><button class="sm secondary" onclick="go('schedule')">전체 일정</button></div><div style="margin-top:10px">${dueList()}</div></div>`);
+      <div class="panel"><div class="row between"><h2 style="margin:0">다가오는 재방문 (${due})</h2><button class="sm secondary" onclick="go('schedule')">캘린더·전체 일정</button></div><div style="margin-top:10px">${dueList()}</div></div>`);
     }else if(page==='overview'){
       const cards=db.areas.map(a=>{
         const bs=db.buildings.filter(b=>b.areaId===a.id);
@@ -266,7 +452,7 @@ function render(){
     }else if(page==='visits'){
       shell('방문 기록','',`<div class="panel"><div class="formgrid"><select id="vPerson">${options(db.people)}</select><input id="vDate" type="date" value="${today()}"><input id="vTopic" placeholder="대화 주제"><input id="vNext" type="date"></div><textarea id="vMemo" placeholder="대화 내용"></textarea><p><button onclick="addVisit()">저장</button></p></div><div class="panel">${table('visits',db.visits,['날짜','대상자','주제'],v=>`<td>${esc(v.date||'')}</td><td>${esc(personName(v.personId))}</td><td>${esc(v.topic||'')}</td>`)}</div>`);
     }else if(page==='schedule'){
-      shell('재방문 일정','행을 누르면 대상자 상세로 이동합니다.',`<div class="panel">${dueList(true)}</div>`);
+      shell('캘린더·일정','점이 표시된 날짜를 누르면 아래에 방문 위치와 대상자 목록이 뜹니다.',calendarView()+`<div class="panel"><h2>전체 일정 목록</h2>${dueList(true)}</div>`);
     }else if(page==='topics'){
       shell('관심사·대화 주제','',`<div class="panel"><div class="row"><input id="topicName" placeholder="주제"><input id="topicNote" placeholder="메모"><button onclick="addSimple('topics','topicName','topicNote')">등록</button></div></div><div class="panel">${simpleTable('topics',db.topics)}</div>`);
     }else if(page==='publications'){
@@ -313,7 +499,7 @@ function exportData(){const b=new Blob([JSON.stringify(db,null,2)],{type:'applic
 function importData(){const f=$('#importFile').files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);db=normalizeDb(x);save();render();alert('가져오기 완료');}catch(e){alert('올바른 백업 파일이 아닙니다.');}};r.readAsText(f);}
 function clearData(){if(confirm('모든 기록을 삭제할까요?')){db=emptyDb();save();render();}}
 
-window.addEventListener('load',()=>{updateAuthUi();render();if(syncMeta.autoSync&&hasValidToken())syncNow('auto').catch(()=>{});});
+window.addEventListener('load',()=>{updateAuthUi();updateSessionUi();if(syncMeta.autoSync&&hasValidToken())syncNow('auto').catch(()=>{});});
 </script>
 </body>
 </html>
