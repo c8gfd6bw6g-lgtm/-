@@ -71,7 +71,7 @@ footer{padding:16px;color:#8a96a3;text-align:center;font-size:12px}
     <div class="brand">재방문 노트</div>
   </div>
   <div class="syncbar">
-    <span id="sessionPill" class="syncpill">이온화님</span>
+    <span id="sessionPill" class="syncpill">이온화</span>
     <span id="syncStatus" class="syncpill">동기화 대기</span>
     <button id="syncBtn" class="sm secondary" onclick="syncNow('manual')">지금 동기화</button>
     <button id="authBtn" class="sm" onclick="toggleAuth()">Google 연결</button>
@@ -104,7 +104,7 @@ footer{padding:16px;color:#8a96a3;text-align:center;font-size:12px}
   <h2 style="margin-top:0">로그인</h2>
   <p class="muted">로그아웃 버튼을 누르기 전까지 이 브라우저에 로그인 상태가 유지됩니다.</p>
   <label>사용자 이름 또는 메모용 ID</label>
-  <input id="loginUser" value="이온화님" placeholder="예: 이온화님">
+  <input id="loginUser" value="이온화" placeholder="예: 이온화">
   <label>PIN / 암호 (선택)</label>
   <input id="loginPin" type="password" placeholder="비워두어도 로그인 가능">
   <div class="row" style="margin-top:16px">
@@ -142,7 +142,7 @@ const SYNC_FILE_NAME = 'revisit_note_sync.json';
 const KEY = 'revisit_note_v1';
 const META_KEY = 'revisit_note_sync_meta_v1';
 const AUTH_KEY = 'revisit_note_auth_v1';
-const DEFAULT_USER_LABEL = '이온화님';
+const DEFAULT_USER_LABEL = '이온화';
 
 const emptyDb = () => ({areas:[],buildings:[],people:[],visits:[],topics:[],publications:[]});
 function normalizeDb(raw){
@@ -150,6 +150,9 @@ function normalizeDb(raw){
   if(!raw || typeof raw !== 'object') return base;
   for(const k of Object.keys(base)) base[k] = Array.isArray(raw[k]) ? raw[k] : [];
   return base;
+}
+function hasAnyData(d){
+  return Object.values(normalizeDb(d)).some(arr => arr.length > 0);
 }
 
 let db = normalizeDb(JSON.parse(localStorage.getItem(KEY) || 'null'));
@@ -172,12 +175,14 @@ function updateSessionUi(){
   const loggedIn = Boolean(authSession && authSession.loggedIn);
   $('#appShell').classList.toggle('hidden', !loggedIn);
   $('#loginGate').classList.toggle('hidden', loggedIn);
-  $('#sessionPill').textContent = (authSession && authSession.user) ? authSession.user : DEFAULT_USER_LABEL;
+  const label = (authSession && authSession.user) ? authSession.user : DEFAULT_USER_LABEL;
+  $('#sessionPill').textContent = label === '이온화님' ? DEFAULT_USER_LABEL : label;
   $('#sessionBtn').textContent = loggedIn ? '로그아웃' : '로그인';
   if(loggedIn) render();
 }
 function submitLogin(){
-  const user = ($('#loginUser').value || '').trim() || DEFAULT_USER_LABEL;
+  const rawUser = ($('#loginUser').value || '').trim();
+  const user = (!rawUser || rawUser === '이온화님') ? DEFAULT_USER_LABEL : rawUser;
   const pin = $('#loginPin').value || '';
   if(authSession && authSession.pin && pin !== authSession.pin){
     alert('암호가 일치하지 않습니다.');
@@ -200,7 +205,8 @@ function toggleSession(){
   if(authSession && authSession.loggedIn){
     $('#logoutModal').classList.remove('hidden');
   }else{
-    $('#loginUser').value = authSession?.user || DEFAULT_USER_LABEL;
+    const prev = authSession?.user;
+    $('#loginUser').value = (!prev || prev === '이온화님') ? DEFAULT_USER_LABEL : prev;
     $('#appShell').classList.add('hidden');
     $('#loginGate').classList.remove('hidden');
   }
@@ -278,11 +284,12 @@ async function syncNow(mode='auto'){
     }
     const rp=rf?await downloadRemote(rf.id):null;
     const ru=Number(rp?.updatedAt||0), lu=Number(syncMeta.updatedAt||0);
-    if(mode==='push'||lu>=ru){
+    const remoteHas=hasAnyData(rp?.data), localHas=hasAnyData(db);
+    if(mode==='push'||(lu>=ru && (localHas || !remoteHas))){
       const id=await uploadRemote({version:1,updatedAt:lu||Date.now(),data:db},syncMeta.driveFileId);
       syncMeta.driveFileId=id;syncMeta.lastSyncedAt=Date.now();saveMeta();
       setSyncStatus('동기화됨 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
-    }else if(rp?.data){
+    }else if(rp?.data && (remoteHas || !localHas)){
       db=normalizeDb(rp.data);syncMeta.updatedAt=ru;syncMeta.lastSyncedAt=Date.now();save({skipRemote:true});render();
       setSyncStatus('최신본 반영됨 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
     }
@@ -511,3 +518,4 @@ window.addEventListener('load',()=>{updateAuthUi();updateSessionUi();if(syncMeta
 </script>
 </body>
 </html>
+
