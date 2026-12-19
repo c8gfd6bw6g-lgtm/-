@@ -5,11 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#243b53">
 <title>재방문 노트</title>
+<link rel="icon" type="image/png" href="./%EC%9E%AC%EB%B0%A9%EB%AC%B8%20%EB%85%B8%ED%8A%B8%20%ED%95%91%ED%81%AC%20%EC%95%84%EC%9D%B4%EC%BD%98.png?v=1">
+<link rel="apple-touch-icon" href="./%EC%9E%AC%EB%B0%A9%EB%AC%B8%20%EB%85%B8%ED%8A%B8%20%ED%95%91%ED%81%AC%20%EC%95%84%EC%9D%B4%EC%BD%98.png?v=1">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root{--navy:#243b53;--blue:#426b8a;--bg:#f4f6f8;--card:#fff;--line:#e4e9ee;--muted:#718096;--text:#243447}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Noto Sans KR",sans-serif}
 header{background:var(--navy);color:white;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+.brand-wrap{display:flex;align-items:center;gap:11px}
+.app-logo{width:40px;height:40px;border-radius:11px;object-fit:cover;background:#fff;border:1px solid #4d6b88;flex:none}
 .brand{font-weight:800;font-size:20px}.sub{font-size:12px;color:#d4e0e9}
 .syncbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .syncpill{background:#18293a;border:1px solid #3c5975;color:#e6eff7;padding:5px 10px;border-radius:999px;font-size:12px}
@@ -59,9 +63,12 @@ footer{padding:16px;color:#8a96a3;text-align:center;font-size:12px}
 </head>
 <body>
 <header>
-  <div>
-    <div class="brand">재방문 노트</div>
-    <div class="sub">구역 · 건물 · 대상자 · 방문 이력을 한곳에서</div>
+  <div class="brand-wrap">
+    <img class="app-logo" src="./%EC%9E%AC%EB%B0%A9%EB%AC%B8%20%EB%85%B8%ED%8A%B8%20%ED%95%91%ED%81%AC%20%EC%95%84%EC%9D%B4%EC%BD%98.png?v=1" alt="재방문 노트 로고">
+    <div>
+      <div class="brand">재방문 노트</div>
+      <div class="sub">구역 · 건물 · 대상자 · 방문 이력을 한곳에서</div>
+    </div>
   </div>
   <div class="syncbar">
     <span id="sessionPill" class="syncpill">로그아웃됨</span>
