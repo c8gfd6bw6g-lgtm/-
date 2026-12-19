@@ -14,12 +14,12 @@
 <style>
 :root{--navy:#243b53;--blue:#426b8a;--bg:#f4f6f8;--card:#fff;--line:#e4e9ee;--muted:#718096;--text:#243447}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Noto Sans KR",sans-serif}
-header{background:var(--navy);color:white;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
-.brand-wrap{display:flex;align-items:center;gap:11px}
-.app-logo{width:40px;height:40px;border-radius:11px;object-fit:cover;background:#fff;border:1px solid #4d6b88;flex:none}
-.brand{font-weight:800;font-size:20px}
-.syncbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.syncpill{background:#18293a;border:1px solid #3c5975;color:#e6eff7;padding:5px 10px;border-radius:999px;font-size:12px}
+header{background:var(--navy);color:white;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+.brand-wrap{display:flex;align-items:center;gap:10px;flex:none}
+.app-logo{width:38px;height:38px;border-radius:10px;object-fit:cover;background:#fff;border:1px solid #4d6b88;flex:none}
+.brand{font-weight:800;font-size:19px;white-space:nowrap;line-height:1.1}
+.syncbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+.syncpill{background:#18293a;border:1px solid #3c5975;color:#e6eff7;padding:5px 9px;border-radius:999px;font-size:12px;white-space:nowrap}
 .layout{display:grid;grid-template-columns:245px 1fr;min-height:calc(100vh - 68px)}
 nav{background:#fff;border-right:1px solid var(--line);padding:15px 10px}
 nav button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:11px 13px;border-radius:9px;color:#425466;font-size:14px;cursor:pointer;margin:2px 0}
@@ -33,7 +33,7 @@ h1{font-size:25px;margin:0 0 5px}h2{font-size:18px;margin:0 0 14px}.muted{color:
 .panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
 .actions{display:flex;gap:6px;flex-wrap:wrap}
-button,.btn{border:0;border-radius:9px;padding:10px 14px;background:var(--navy);color:white;font-weight:650;cursor:pointer}
+button,.btn{border:0;border-radius:9px;padding:10px 14px;background:var(--navy);color:white;font-weight:650;cursor:pointer;white-space:nowrap}
 button.sm{padding:6px 10px;font-size:12px}
 button.secondary,.btn.secondary{background:#eaf0f5;color:var(--navy)}button.danger{background:#a33d3d}
 input,select,textarea{width:100%;border:1px solid #d6dee6;border-radius:8px;padding:10px 11px;font:inherit;background:#fff;color:var(--text)}
@@ -61,7 +61,24 @@ tr.clickable:hover{background:#f5f8fb}
 .dot.due{background:#b86b19}
 .login-box{max-width:420px;margin:48px auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 8px 24px #1b344510}
 footer{padding:16px;color:#8a96a3;text-align:center;font-size:12px}
-@media(max-width:800px){.layout{display:block}nav{display:flex;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:7px;position:sticky;top:65px;z-index:4}nav button{white-space:nowrap;width:auto;padding:9px 12px}.menuhead{display:none}main{padding:17px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.formgrid{grid-template-columns:1fr}header{padding:14px 16px}.cal-day{min-height:56px;padding:6px 4px}}
+@media(max-width:800px){
+  header{padding:11px 12px;gap:8px;flex-wrap:nowrap}
+  .brand-wrap{gap:7px}
+  .app-logo{width:32px;height:32px;border-radius:8px}
+  .brand{font-size:16px;letter-spacing:-0.02em}
+  .syncbar{gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .syncbar::-webkit-scrollbar{display:none}
+  .syncpill{padding:4px 7px;font-size:11px}
+  header button.sm{padding:5px 7px;font-size:11px}
+  .layout{display:block}
+  nav{display:flex;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:7px;position:sticky;top:56px;z-index:4}
+  nav button{white-space:nowrap;width:auto;padding:9px 12px}
+  .menuhead{display:none}
+  main{padding:17px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .formgrid{grid-template-columns:1fr}
+  .cal-day{min-height:56px;padding:6px 4px}
+}
 </style>
 </head>
 <body>
@@ -518,4 +535,3 @@ window.addEventListener('load',()=>{updateAuthUi();updateSessionUi();if(syncMeta
 </script>
 </body>
 </html>
-
