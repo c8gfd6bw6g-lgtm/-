@@ -21,6 +21,7 @@ main{padding:24px;max-width:1250px;width:100%;margin:auto}
 h1{font-size:25px;margin:0 0 5px}h2{font-size:18px;margin:0 0 14px}.muted{color:var(--muted);font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:18px 0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:17px;box-shadow:0 2px 8px #1b344508}
+.card.clickable:hover{border-color:var(--blue);transform:translateY(-1px)}
 .stat{font-size:28px;font-weight:800;margin-top:6px;color:var(--navy)}
 .panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
@@ -32,6 +33,7 @@ input,select,textarea{width:100%;border:1px solid #d6dee6;border-radius:8px;padd
 textarea{min-height:82px;resize:vertical}label{display:block;font-size:13px;font-weight:700;margin:10px 0 5px}
 .formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 9px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}th{color:#64748b;font-size:12px}
+tr.clickable:hover{background:#f5f8fb}
 .tag{display:inline-block;background:#edf3f7;color:#34536b;border-radius:20px;padding:3px 8px;font-size:12px}
 .empty{padding:25px;text-align:center;color:var(--muted)}
 .menuhead{font-size:11px;color:#99a5b1;padding:13px 13px 5px;font-weight:800;letter-spacing:.08em}
@@ -210,7 +212,7 @@ const areaName=id=>db.areas.find(x=>x.id===id)?.name||'-';
 const buildingName=id=>db.buildings.find(x=>x.id===id)?.name||'-';
 const personName=id=>db.people.find(x=>x.id===id)?.name||'-';
 const shell=(t,d,b)=>$('#main').innerHTML=`<h1>${t}</h1><div class="muted">${d||''}</div>${b}`;
-const stat=(l,n,d='')=>`<div class="card"><div class="muted">${l}</div><div class="stat">${n}</div><div class="muted">${d}</div></div>`;
+const stat=(l,n,d='',target='')=>`<div class="card ${target?'clickable':''}" ${target?`onclick="go('${target}')"`:''}><div class="muted">${l}</div><div class="stat">${n}</div><div class="muted">${d}</div></div>`;
 
 function closeEditModal(){$('#editModal').classList.add('hidden');$('#editBody').innerHTML='';$('#editSaveBtn').onclick=null;}
 function editItem(key,itemId){
@@ -239,9 +241,9 @@ function render(){
   try{
     if(page==='home'){
       const due=db.people.filter(p=>p.nextDate&&p.nextDate<=today()).length;
-      shell('대시보드','오늘의 재방문 현황과 최근 활동을 확인하세요.',`
-      <div class="grid">${stat('관리 구역',db.areas.length)}${stat('건물',db.buildings.length)}${stat('대상자',db.people.length)}${stat('방문 기록',db.visits.length)}</div>
-      <div class="panel"><h2>다가오는 재방문 (${due})</h2>${dueList()}</div>`);
+      shell('대시보드','카드를 누르면 해당 목록으로 바로 이동합니다.',`
+      <div class="grid">${stat('관리 구역',db.areas.length,'','areas')}${stat('건물',db.buildings.length,'','buildings')}${stat('대상자',db.people.length,'','people')}${stat('방문 기록',db.visits.length,'','visits')}</div>
+      <div class="panel"><div class="row between"><h2 style="margin:0">다가오는 재방문 (${due})</h2><button class="sm secondary" onclick="go('schedule')">전체 일정</button></div><div style="margin-top:10px">${dueList()}</div></div>`);
     }else if(page==='overview'){
       const cards=db.areas.map(a=>{
         const bs=db.buildings.filter(b=>b.areaId===a.id);
@@ -264,7 +266,7 @@ function render(){
     }else if(page==='visits'){
       shell('방문 기록','',`<div class="panel"><div class="formgrid"><select id="vPerson">${options(db.people)}</select><input id="vDate" type="date" value="${today()}"><input id="vTopic" placeholder="대화 주제"><input id="vNext" type="date"></div><textarea id="vMemo" placeholder="대화 내용"></textarea><p><button onclick="addVisit()">저장</button></p></div><div class="panel">${table('visits',db.visits,['날짜','대상자','주제'],v=>`<td>${esc(v.date||'')}</td><td>${esc(personName(v.personId))}</td><td>${esc(v.topic||'')}</td>`)}</div>`);
     }else if(page==='schedule'){
-      shell('재방문 일정','',`<div class="panel">${dueList(true)}</div>`);
+      shell('재방문 일정','행을 누르면 대상자 상세로 이동합니다.',`<div class="panel">${dueList(true)}</div>`);
     }else if(page==='topics'){
       shell('관심사·대화 주제','',`<div class="panel"><div class="row"><input id="topicName" placeholder="주제"><input id="topicNote" placeholder="메모"><button onclick="addSimple('topics','topicName','topicNote')">등록</button></div></div><div class="panel">${simpleTable('topics',db.topics)}</div>`);
     }else if(page==='publications'){
@@ -272,7 +274,7 @@ function render(){
     }else if(page==='search'){
       shell('통합 검색','',`<div class="panel"><input class="search" id="q" oninput="doSearch()" placeholder="검색어"><div id="results" class="empty">검색어를 입력하세요.</div></div>`);
     }else if(page==='reports'){
-      shell('통계·보고서','',`<div class="grid">${stat('구역',db.areas.length)}${stat('건물',db.buildings.length)}${stat('대상자',db.people.length)}${stat('방문',db.visits.length)}</div>`);
+      shell('통계·보고서','',`<div class="grid">${stat('구역',db.areas.length,'','areas')}${stat('건물',db.buildings.length,'','buildings')}${stat('대상자',db.people.length,'','people')}${stat('방문',db.visits.length,'','visits')}</div>`);
     }else if(page==='backup'){
       const last=syncMeta.lastSyncedAt?new Date(syncMeta.lastSyncedAt).toLocaleString('ko-KR'):'없음';
       shell('백업·설정','',`
@@ -295,7 +297,7 @@ function dueList(all=false){
   let ps=db.people.filter(p=>p.nextDate).sort((a,b)=>a.nextDate.localeCompare(b.nextDate));
   if(!all)ps=ps.filter(p=>p.nextDate<=today());
   if(!ps.length)return '<div class="empty">일정이 없습니다.</div>';
-  return `<div class="tablewrap"><table><tr><th>예정일</th><th>대상자</th><th>구역</th></tr>${ps.map(p=>`<tr><td>${esc(p.nextDate)}</td><td><b>${esc(p.name)}</b></td><td>${esc(areaName(p.areaId))}</td></tr>`).join('')}</table></div>`;
+  return `<div class="tablewrap"><table><tr><th>예정일</th><th>대상자</th><th>구역</th></tr>${ps.map(p=>`<tr class="clickable" onclick="showPerson('${p.id}')"><td>${esc(p.nextDate)}</td><td><b>${esc(p.name)}</b></td><td>${esc(areaName(p.areaId))}</td></tr>`).join('')}</table></div>`;
 }
 function simpleTable(key,arr){
   return arr.length?arr.map(x=>`<p>• <b>${esc(x.name)}</b> <span class="muted">${esc(x.note||'')}</span> <button class="sm secondary" onclick="editItem('${key}','${x.id}')">수정</button> <button class="sm secondary" onclick="removeItem('${key}','${x.id}')">삭제</button></p>`).join(''):'<div class="empty">항목 없음</div>';
@@ -315,4 +317,3 @@ window.addEventListener('load',()=>{updateAuthUi();render();if(syncMeta.autoSync
 </script>
 </body>
 </html>
-
